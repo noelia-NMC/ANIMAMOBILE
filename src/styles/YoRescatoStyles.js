@@ -12,7 +12,7 @@ const getStatusBarHeight = () => {
   return screenHeight > 800 ? 44 : 20;
 };
 
-const colors = {
+const lightColors = {
   primary: '#42a8a1',
   primaryDark: '#2d6e68',
   secondary: '#5dc1b9',
@@ -31,16 +31,39 @@ const colors = {
   warning: '#f59e0b',
 };
 
+const darkColors = {
+  primary: '#42a8a1',
+  primaryDark: '#2d6e68',
+  secondary: '#5dc1b9',
+  accent: '#8ae0db',
+  accentLight: '#b5ffff',
+  background: '#0f172a',
+  surface: '#111827',
+  surfaceSecondary: '#1f2937',
+  textPrimary: '#f8fafc',
+  textSecondary: '#cbd5e1',
+  textTertiary: '#94a3b8',
+  border: '#334155',
+  borderLight: '#1e293b',
+  error: '#ef4444',
+  success: '#10b981',
+  warning: '#f59e0b',
+};
+
+export const getYoRescatoColors = (dark = false) => (dark ? darkColors : lightColors);
+
+export const colors = lightColors;
+
 export const Container = styled.View`
   flex: 1;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getYoRescatoColors(dark).background};
 `;
 
-export const Header = styled(LinearGradient).attrs({
-  colors: [colors.primary, colors.secondary],
+export const Header = styled(LinearGradient).attrs(({ dark }) => ({
+  colors: dark ? ['#0f766e', '#155e75'] : [lightColors.primary, lightColors.secondary],
   start: { x: 0, y: 0 },
   end: { x: 1, y: 1 },
-})`
+}))`
   padding-horizontal: 20px;
   padding-bottom: 18px;
   padding-top: ${getStatusBarHeight() + 12}px;
@@ -95,35 +118,29 @@ export const MapContainer = styled.View`
   border-radius: 15px;
   overflow: hidden;
   border-width: 1px;
-  border-color: ${colors.borderLight};
-  background-color: ${colors.surface};
+  border-color: ${({ dark }) => getYoRescatoColors(dark).borderLight};
+  background-color: ${({ dark }) => getYoRescatoColors(dark).surface};
 `;
 
 export const StyledMap = styled(MapView)`
   flex: 1;
 `;
 
-/* 
-  FIXES:
-  - Eliminadas todas las sombras (shadow-* e elevation) que causaban
-    la línea/gradiente visible en la parte inferior al ocultar el teclado.
-  - border-top-width reducido a 1px con color muy suave para separación limpia.
-*/
 export const FormContainer = styled.View`
   flex: 1;
-  background-color: ${colors.surface};
+  background-color: ${({ dark }) => getYoRescatoColors(dark).surface};
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
   padding: 18px 18px 10px 18px;
-  border-top-color: ${colors.border};
+  border-top-color: ${({ dark }) => getYoRescatoColors(dark).border};
 `;
 
 export const KeyboardHint = styled.Text`
   font-size: 12px;
-  color: ${colors.primaryDark};
-  background-color: #ecfeff;
+  color: ${({ dark }) => getYoRescatoColors(dark).primaryDark};
+  background-color: ${({ dark }) => (dark ? '#082f49' : '#ecfeff')};
   border-width: 1px;
-  border-color: #bae6fd;
+  border-color: ${({ dark }) => (dark ? '#0ea5e9' : '#bae6fd')};
   border-radius: 10px;
   padding: 10px 12px;
   margin-bottom: 12px;
@@ -138,22 +155,22 @@ export const InputContainer = styled.View`
 export const InputLabel = styled.Text`
   font-size: 15px;
   font-weight: 700;
-  color: ${colors.textPrimary};
+  color: ${({ dark }) => getYoRescatoColors(dark).textPrimary};
   margin-bottom: 10px;
   line-height: 20px;
 `;
 
 export const Input = styled.TextInput`
-  background-color: ${colors.surfaceSecondary};
+  background-color: ${({ dark }) => getYoRescatoColors(dark).surfaceSecondary};
   padding: 16px;
   border-radius: 16px;
   font-size: 15px;
-  color: ${colors.textPrimary};
+  color: ${({ dark }) => getYoRescatoColors(dark).textPrimary};
   border-width: 1.5px;
-  border-color: ${colors.border};
+  border-color: ${({ dark }) => getYoRescatoColors(dark).border};
   min-height: 56px;
-  ${props =>
-    props.multiline
+  ${({ multiline }) =>
+    multiline
       ? `
     min-height: 120px;
     max-height: 180px;
@@ -167,7 +184,8 @@ export const Input = styled.TextInput`
 
 export const CharacterCount = styled.Text`
   font-size: 12px;
-  color: ${props => (props.isNearLimit ? colors.warning : colors.textTertiary)};
+  color: ${({ isNearLimit, dark }) =>
+    isNearLimit ? getYoRescatoColors(dark).warning : getYoRescatoColors(dark).textTertiary};
   text-align: right;
   margin-top: 8px;
   font-weight: 500;
@@ -178,13 +196,9 @@ export const ButtonContainer = styled.View`
   padding-bottom: 10px;
 `;
 
-/*
-  FIXES:
-  - Eliminadas sombras del botón principal para evitar artefactos visuales.
-  - El color disabled ya da suficiente feedback visual sin necesitar sombra.
-*/
 export const Button = styled.TouchableOpacity`
-  background-color: ${props => (props.disabled ? colors.textTertiary : colors.primary)};
+  background-color: ${({ disabled, dark }) =>
+    disabled ? getYoRescatoColors(dark).textTertiary : getYoRescatoColors(dark).primary};
   padding: 17px 16px;
   border-radius: 16px;
   align-items: center;
@@ -194,7 +208,7 @@ export const Button = styled.TouchableOpacity`
 `;
 
 export const ButtonText = styled.Text`
-  color: ${colors.surface};
+  color: #ffffff;
   font-weight: 700;
   font-size: 15px;
   margin-left: 8px;
@@ -205,17 +219,15 @@ export const LoadingContainer = styled.View`
   flex: 1;
   justify-content: center;
   align-items: center;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getYoRescatoColors(dark).background};
   padding: 40px 20px;
 `;
 
 export const LoadingText = styled.Text`
   font-size: 15px;
-  color: ${colors.textSecondary};
+  color: ${({ dark }) => getYoRescatoColors(dark).textSecondary};
   text-align: center;
   font-weight: 500;
   line-height: 20px;
   margin-top: 10px;
 `;
-
-export { colors };

@@ -12,7 +12,9 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { registrarPerfilMascota } from '../../services/perfilMascotaService';
+import { useSettings } from '../../context/SettingsContext';
 
 import {
   ScreenContainer,
@@ -36,6 +38,10 @@ import {
 } from '../../styles/RegistroMascotaStyles';
 
 const AgregarMascotaScreen = ({ navigation }) => {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings?.theme === 'dark';
+
   const [formData, setFormData] = useState({
     nombre: '',
     especie: 'canino',
@@ -99,31 +105,43 @@ const AgregarMascotaScreen = ({ navigation }) => {
   };
 
   const getErrorMessage = (error) => {
-    if (!error) return 'No se pudo registrar la mascota.';
+    if (!error) return t('agregarMascota.alerts.registerErrorMessage');
     if (typeof error === 'string') return error;
     if (error?.message) return error.message;
     if (error?.error) return error.error;
-    return 'No se pudo registrar la mascota.';
+    return t('agregarMascota.alerts.registerErrorMessage');
   };
 
   const validarFormulario = () => {
     if (!String(formData.nombre || '').trim()) {
-      Alert.alert('Campo obligatorio', 'Debes ingresar el nombre de la mascota.');
+      Alert.alert(
+        t('agregarMascota.alerts.requiredFieldTitle'),
+        t('agregarMascota.alerts.nameRequired')
+      );
       return false;
     }
 
     if (!String(formData.especie || '').trim()) {
-      Alert.alert('Campo obligatorio', 'Debes seleccionar la especie.');
+      Alert.alert(
+        t('agregarMascota.alerts.requiredFieldTitle'),
+        t('agregarMascota.alerts.speciesRequired')
+      );
       return false;
     }
 
     if (!String(formData.fecha_nacimiento || '').trim()) {
-      Alert.alert('Campo obligatorio', 'Debes seleccionar la fecha de nacimiento.');
+      Alert.alert(
+        t('agregarMascota.alerts.requiredFieldTitle'),
+        t('agregarMascota.alerts.birthDateRequired')
+      );
       return false;
     }
 
     if (!String(formData.genero || '').trim()) {
-      Alert.alert('Campo obligatorio', 'Debes seleccionar el género.');
+      Alert.alert(
+        t('agregarMascota.alerts.requiredFieldTitle'),
+        t('agregarMascota.alerts.genderRequired')
+      );
       return false;
     }
 
@@ -154,21 +172,31 @@ const AgregarMascotaScreen = ({ navigation }) => {
       await registrarPerfilMascota(datosMascota);
 
       Alert.alert(
-        'Mascota añadida',
-        `¡Listo! ${String(formData.nombre || '').trim()} fue agregada correctamente a ANIMA.`,
+        t('agregarMascota.alerts.addedTitle'),
+        t('agregarMascota.alerts.addedMessage', { nombre: String(formData.nombre || '').trim() }),
         [
           {
-            text: 'Aceptar',
+            text: t('agregarMascota.alerts.accept'),
             onPress: () => navigation.goBack(),
           },
         ]
       );
     } catch (error) {
       const msg = getErrorMessage(error);
-      Alert.alert('Error de registro', msg);
+      Alert.alert(t('agregarMascota.alerts.registerErrorTitle'), msg);
     } finally {
       setLoading(false);
     }
+  };
+
+  const styles = {
+    collarHint: {
+      marginTop: 8,
+      color: isDark ? '#94a3b8' : '#718096',
+      fontSize: 13,
+      lineHeight: 18,
+      textAlign: 'center',
+    },
   };
 
   return (
@@ -178,55 +206,58 @@ const AgregarMascotaScreen = ({ navigation }) => {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-        <ScreenContainer>
+        <ScreenContainer $isDark={isDark}>
           <HeaderContainer>
-            <Subtitle>Completa el perfil de tu nueva mascota.</Subtitle>
+            <Subtitle $isDark={isDark}>{t('agregarMascota.subtitle')}</Subtitle>
           </HeaderContainer>
 
           <FormSection>
-            <Label>¿Es un perro o un gato?</Label>
+            <Label $isDark={isDark}>{t('agregarMascota.speciesQuestion')}</Label>
             <SpeciesSelector>
               <SpeciesButton
                 isActive={formData.especie === 'canino'}
+                $isDark={isDark}
                 onPress={() => setEspecie('canino')}
               >
                 <Ionicons
                   name="paw"
                   size={22}
-                  color={formData.especie === 'canino' ? '#2d6e68' : '#4b5563'}
+                  color={formData.especie === 'canino' ? '#2d6e68' : isDark ? '#94a3b8' : '#4b5563'}
                 />
-                <SpeciesText isActive={formData.especie === 'canino'}>
-                  Perro
+                <SpeciesText isActive={formData.especie === 'canino'} $isDark={isDark}>
+                  {t('agregarMascota.species.dog')}
                 </SpeciesText>
               </SpeciesButton>
 
               <SpeciesButton
                 isActive={formData.especie === 'felino'}
+                $isDark={isDark}
                 onPress={() => setEspecie('felino')}
               >
                 <Ionicons
                   name="logo-octocat"
                   size={22}
-                  color={formData.especie === 'felino' ? '#2d6e68' : '#4b5563'}
+                  color={formData.especie === 'felino' ? '#2d6e68' : isDark ? '#94a3b8' : '#4b5563'}
                 />
-                <SpeciesText isActive={formData.especie === 'felino'}>
-                  Gato
+                <SpeciesText isActive={formData.especie === 'felino'} $isDark={isDark}>
+                  {t('agregarMascota.species.cat')}
                 </SpeciesText>
               </SpeciesButton>
             </SpeciesSelector>
           </FormSection>
 
           <FormSection>
-            <Label>Nombre de tu mascota</Label>
-            <InputContainer>
+            <Label $isDark={isDark}>{t('agregarMascota.name')}</Label>
+            <InputContainer $isDark={isDark}>
               <Ionicons
                 name="paw-outline"
                 size={20}
-                color="#9ca3af"
+                color={isDark ? '#94a3b8' : '#9ca3af'}
                 style={{ marginRight: 10 }}
               />
               <Input
-                placeholder="Ej.: Rocky, Luna…"
+                $isDark={isDark}
+                placeholder={t('agregarMascota.namePlaceholder')}
                 value={formData.nombre}
                 onChangeText={(v) => handleChange('nombre', v)}
                 returnKeyType="next"
@@ -235,16 +266,17 @@ const AgregarMascotaScreen = ({ navigation }) => {
           </FormSection>
 
           <FormSection>
-            <Label>Raza (opcional)</Label>
-            <InputContainer>
+            <Label $isDark={isDark}>{t('agregarMascota.breed')}</Label>
+            <InputContainer $isDark={isDark}>
               <Ionicons
                 name="leaf-outline"
                 size={20}
-                color="#9ca3af"
+                color={isDark ? '#94a3b8' : '#9ca3af'}
                 style={{ marginRight: 10 }}
               />
               <Input
-                placeholder="Ej.: Pug, Siamés…"
+                $isDark={isDark}
+                placeholder={t('agregarMascota.breedPlaceholder')}
                 value={formData.raza}
                 onChangeText={(v) => handleChange('raza', v)}
                 returnKeyType="next"
@@ -253,22 +285,23 @@ const AgregarMascotaScreen = ({ navigation }) => {
           </FormSection>
 
           <FormSection>
-            <Label>Fecha de nacimiento</Label>
+            <Label $isDark={isDark}>{t('agregarMascota.birthDate')}</Label>
 
             <DatePressable onPress={openDatePicker}>
-              <InputContainer pointerEvents="none">
+              <InputContainer $isDark={isDark} pointerEvents="none">
                 <Ionicons
                   name="calendar-outline"
                   size={20}
-                  color="#9ca3af"
+                  color={isDark ? '#94a3b8' : '#9ca3af'}
                   style={{ marginRight: 10 }}
                 />
                 <Input
-                  placeholder="Selecciona una fecha"
+                  $isDark={isDark}
+                  placeholder={t('agregarMascota.birthDatePlaceholder')}
                   value={formData.fecha_nacimiento}
                   editable={false}
                 />
-                <Ionicons name="chevron-down" size={18} color="#9ca3af" />
+                <Ionicons name="chevron-down" size={18} color={isDark ? '#94a3b8' : '#9ca3af'} />
               </InputContainer>
             </DatePressable>
 
@@ -286,44 +319,52 @@ const AgregarMascotaScreen = ({ navigation }) => {
           </FormSection>
 
           <FormSection>
-            <Label>Género</Label>
-            <PickerContainer>
+            <Label $isDark={isDark}>{t('agregarMascota.gender')}</Label>
+            <PickerContainer $isDark={isDark}>
               <Picker
                 selectedValue={formData.genero}
                 onValueChange={(value) => handleChange('genero', value)}
-                style={{ height: 52, width: '100%' }}
+                style={{
+                  height: 52,
+                  width: '100%',
+                  color: isDark ? '#f1f5f9' : '#1f2937',
+                  backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                }}
+                dropdownIconColor={isDark ? '#f1f5f9' : '#1f2937'}
               >
-                <Picker.Item label="Selecciona su género…" value="" />
-                <Picker.Item label="Macho" value="Macho" />
-                <Picker.Item label="Hembra" value="Hembra" />
+                <Picker.Item label={t('agregarMascota.genderPlaceholder')} value="" />
+                <Picker.Item label={t('agregarMascota.genderMale')} value="Macho" />
+                <Picker.Item label={t('agregarMascota.genderFemale')} value="Hembra" />
               </Picker>
             </PickerContainer>
           </FormSection>
 
           {formData.especie === 'canino' && (
-            <>
-              <FormSection>
-                <CollarSection>
-                <CollarTitle>Vincular collar (opcional)</CollarTitle>
-                <InputContainer>
-                  <Ionicons name="hardware-chip-outline" size={22} color="#718096" />
+            <FormSection>
+              <CollarSection $isDark={isDark}>
+                <CollarTitle $isDark={isDark}>{t('agregarMascota.collarTitle')}</CollarTitle>
+                <InputContainer $isDark={isDark}>
+                  <Ionicons
+                    name="hardware-chip-outline"
+                    size={22}
+                    color={isDark ? '#94a3b8' : '#718096'}
+                  />
                   <Input
+                    $isDark={isDark}
                     value={formData.collar_id || ''}
                     onChangeText={(v) =>
                       handleChange('collar_id', String(v || '').toUpperCase())
                     }
-                    placeholder="Ej.: ANIMA-ABC123"
+                    placeholder={t('agregarMascota.collarPlaceholder')}
                     autoCapitalize="characters"
                   />
                 </InputContainer>
 
-                <Text style={{ ...styles.collarHint, textAlign: 'center' }}>
-                  Si ingresas un código, debe existir y haber sido asignado por una clínica.
-                  Si no tienes un collar ahora, puedes vincularlo más adelante.
+                <Text style={styles.collarHint}>
+                  {t('agregarMascota.collarHint')}
                 </Text>
-                </CollarSection>
-              </FormSection>
-            </>
+              </CollarSection>
+            </FormSection>
           )}
 
           <SubmitButton onPress={handleRegistro} disabled={loading}>
@@ -333,7 +374,7 @@ const AgregarMascotaScreen = ({ navigation }) => {
               ) : (
                 <>
                   <Ionicons name="add-circle-outline" size={20} color="#fff" />
-                  <SubmitButtonText>Añadir mascota</SubmitButtonText>
+                  <SubmitButtonText>{t('agregarMascota.submit')}</SubmitButtonText>
                 </>
               )}
             </SubmitButtonGradient>
@@ -342,15 +383,6 @@ const AgregarMascotaScreen = ({ navigation }) => {
       </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
   );
-};
-
-const styles = {
-  collarHint: {
-    marginTop: 8,
-    color: '#718096',
-    fontSize: 13,
-    lineHeight: 18,
-  },
 };
 
 export default AgregarMascotaScreen;

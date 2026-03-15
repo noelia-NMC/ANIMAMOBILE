@@ -1,74 +1,115 @@
 import API from './http';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { Buffer } from 'buffer';
 
-export const generarYCompartirReporte = async ({ mascotaId, tipo, formato, rango, nombreMascota }) => {
+const MIME_TYPES = {
+  pdf: 'application/pdf',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+const EXTENSIONS = {
+  pdf: 'pdf',
+  xlsx: 'xlsx',
+};
+
+const slugify = (text = '') =>
+  String(text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '_')
+    .toLowerCase();
+
+export const generarYCompartirReporte = async ({
+  mascotaId = null,
+  tipos = [],
+  formato,
+  rango,
+  nombreMascota = 'general',
+}) => {
   try {
-    const response = await API.post('/reportes', {
-      mascotaId,
-      tipo,
-      formato,
-      rango: {
-        inicio: rango.inicio.toISOString(),
-        fin: rango.fin.toISOString(),
-      },
-    }, {
-      responseType: 'blob', // Importante para recibir archivos
-    });
+    const token = await AsyncStorage.getItem('token');
 
-    const extension = formato === 'xlsx' ? 'xlsx' : 'pdf';
-    const filename = `reporte_${tipo}_${nombreMascota.replace(/\s+/g, '_')}_${Date.now()}.${extension}`;
+    const response = await API.post(
+      '/reportes',
+      {
+        mascotaId,
+        tipos,
+        formato,
+        rango: {
+          inicio:
+            rango.inicio instanceof Date ? rango.inicio.toISOString() : rango.inicio,
+          fin: rango.fin instanceof Date ? rango.fin.toISOString() : rango.fin,
+        },
+      },
+      {
+        responseType: 'arraybuffer',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: MIME_TYPES[formato],
+        },
+      }
+    );
+
+    const extension = EXTENSIONS[formato] || 'pdf';
+    const safeName = slugify(nombreMascota || 'general');
+    const tiposName = slugify((tipos || []).join('_') || 'reporte');
+    const filename = `reporte_${tiposName}_${safeName}_${Date.now()}.${extension}`;
     const fileUri = FileSystem.documentDirectory + filename;
 
-    const reader = new FileReader();
-    reader.readAsDataURL(response.data);
-    
-    return new Promise((resolve, reject) => {
-        reader.onloadend = async () => {
-            try {
-                const base64data = reader.result.split(',')[1];
-                await FileSystem.writeAsStringAsync(fileUri, base64data, {
-                    encoding: FileSystem.EncodingType.Base64,
-                });
-                
-                if (await Sharing.isAvailableAsync()) {
-                    await Sharing.shareAsync(fileUri);
-                    resolve({ success: true, message: 'Reporte generado.' });
-                } else {
-                    reject(new Error('Compartir no está disponible en este dispositivo.'));
-                }
-            } catch (error) {
-                console.error("Error al guardar o compartir el archivo:", error);
-                reject(error);
-            }
-        };
-        reader.onerror = (error) => {
-            reject(error);
-        };
+    const base64 = Buffer.from(response.data, 'binary').toString('base64');
+
+    await FileSystem.writeAsStringAsync(fileUri, base64, {
+      encoding: FileSystem.EncodingType.Base64,
     });
 
+    const canShare = await Sharing.isAvailableAsync();
+
+    if (!canShare) {
+      return {
+        success: true,
+        message: 'Reporte generado, pero compartir no está disponible en este dispositivo.',
+        uri: fileUri,
+      };
+    }
+
+    await Sharing.shareAsync(fileUri, {
+      mimeType: MIME_TYPES[formato],
+      dialogTitle: 'Compartir reporte',
+      UTI:
+        formato === 'xlsx'
+          ? 'org.openxmlformats.spreadsheetml.sheet'
+          : 'com.adobe.pdf',
+    });
+
+    return {
+      success: true,
+      message: 'Reporte generado correctamente.',
+      uri: fileUri,
+    };
   } catch (error) {
-    // ===== INICIO DE LA CORRECCIÓN CLAVE =====
-    // Si la respuesta es un error, Axios puede devolver los datos como un Blob.
-    // Necesitamos convertir ese Blob a texto para leer el mensaje de error JSON.
-    if (error.response && error.response.data instanceof Blob) {
+    try {
+      if (error?.response?.data) {
+        const errorText = Buffer.from(error.response.data, 'binary').toString('utf8');
+
         try {
-            const errorText = await error.response.data.text();
-            const errorJson = JSON.parse(errorText);
-            // Re-lanzamos un error con el mensaje del backend
-            throw new Error(errorJson.message || 'Ocurrió un error en el servidor.');
-        } catch (parseError) {
-            // Si no se puede parsear, lanzamos un error genérico.
-            throw new Error('No se pudo procesar la respuesta de error del servidor.');
+          const errorJson = JSON.parse(errorText);
+          throw new Error(errorJson.message || 'No se pudo generar el reporte.');
+        } catch {
+          throw new Error(errorText || 'No se pudo generar el reporte.');
         }
-    }
-    // Si el error ya tiene un mensaje claro (ej. error de red), lo usamos.
-    else if (error.response && error.response.data && error.response.data.message) {
+      }
+
+      if (error?.response?.data?.message) {
         throw new Error(error.response.data.message);
-    }
-    // Fallback para otros tipos de errores
-    else {
-        throw error;
+      }
+
+      throw new Error(error.message || 'No se pudo generar el reporte.');
+    } catch (parseError) {
+      throw new Error(parseError.message || 'Ocurrió un error procesando el reporte.');
     }
   }
 };

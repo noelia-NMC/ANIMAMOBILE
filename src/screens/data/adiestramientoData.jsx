@@ -1,44 +1,41 @@
 // 📁 src/screens/adiestramientoData.js
 
-export const dataPerro = {
+import i18n from '../../config/i18n';
+
+const getDataPerro = () => ({
   consejos: [
     {
       id: 'p1',
-      title: 'El poder del refuerzo positivo',
-      description:
-        'Premia cada buen comportamiento con golosinas o elogios. Esto crea una asociación positiva y acelera el aprendizaje mucho más que el castigo.',
+      title: i18n.t('adiestramiento.perro.consejos.p1.title'),
+      description: i18n.t('adiestramiento.perro.consejos.p1.description'),
       image:
         'https://images.pexels.com/photos/59523/pexels-photo-59523.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'p2',
-      title: 'Entrenamiento en jaula/transportín',
-      description:
-        'Haz del transportín un lugar seguro y feliz, no un castigo. Aliméntalo dentro, pon sus juguetes favoritos. Será su refugio y facilitará los viajes.',
+      title: i18n.t('adiestramiento.perro.consejos.p2.title'),
+      description: i18n.t('adiestramiento.perro.consejos.p2.description'),
       image:
         'https://images.pexels.com/photos/58997/pexels-photo-58997.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'p3',
-      title: 'Manejo de la masticación',
-      description:
-        'Los cachorros exploran con la boca. Ofrécele juguetes mordedores adecuados y redirige su atención a ellos si muerde algo indebido.',
+      title: i18n.t('adiestramiento.perro.consejos.p3.title'),
+      description: i18n.t('adiestramiento.perro.consejos.p3.description'),
       image:
         'https://images.pexels.com/photos/10991696/pexels-photo-10991696.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'p4',
-      title: 'La socialización es clave',
-      description:
-        'Desde cachorro, expón a tu perro a diferentes personas y perros de forma segura. Un perro bien socializado es un perro feliz y equilibrado.',
+      title: i18n.t('adiestramiento.perro.consejos.p4.title'),
+      description: i18n.t('adiestramiento.perro.consejos.p4.description'),
       image:
         'https://images.pexels.com/photos/7210748/pexels-photo-7210748.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'p5',
-      title: 'Paseos de calidad',
-      description:
-        'Un paseo no es solo para ir al baño. Permítele olfatear y explorar. Es su forma de leer las "noticias" del barrio y lo estimula mentalmente.',
+      title: i18n.t('adiestramiento.perro.consejos.p5.title'),
+      description: i18n.t('adiestramiento.perro.consejos.p5.description'),
       image:
         'https://images.pexels.com/photos/4056462/pexels-photo-4056462.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
@@ -47,115 +44,106 @@ export const dataPerro = {
     {
       id: 't-p1',
       icon: 'bone',
-      title: 'Sentarse ("sit")',
-      pro_tip:
-        'Usa premios pequeños y sabrosos. Mantén las sesiones cortas (2-5 min) y siempre termina con una nota positiva.',
+      title: i18n.t('adiestramiento.perro.tutoriales.tp1.title'),
+      pro_tip: i18n.t('adiestramiento.perro.tutoriales.tp1.pro_tip'),
       steps: [
-        'Sostén un premio cerca de su nariz.',
-        'Mueve tu mano hacia arriba, por encima de su cabeza. Su cabeza seguirá el premio y su trasero bajará.',
-        'Cuando se siente, di "sienta" o "sit" y dale el premio y muchos elogios.',
-        'Repite varias veces. ¡La consistencia es clave!',
+        i18n.t('adiestramiento.perro.tutoriales.tp1.steps.0'),
+        i18n.t('adiestramiento.perro.tutoriales.tp1.steps.1'),
+        i18n.t('adiestramiento.perro.tutoriales.tp1.steps.2'),
+        i18n.t('adiestramiento.perro.tutoriales.tp1.steps.3'),
       ],
     },
     {
       id: 't-p2',
       icon: 'hand-sparkles',
-      title: 'Dar la pata ("paw")',
-      pro_tip:
-        'Algunos perros responden mejor a un gesto que a la voz al principio. Combina ambos para un mejor resultado.',
+      title: i18n.t('adiestramiento.perro.tutoriales.tp2.title'),
+      pro_tip: i18n.t('adiestramiento.perro.tutoriales.tp2.pro_tip'),
       steps: [
-        'Pídele que se siente. Muestra un premio en tu mano cerrada.',
-        'Espera a que, por curiosidad, te toque la mano con su pata.',
-        'En el momento que lo haga, di "la pata" y abre la mano para darle el premio.',
-        'Practica hasta que levante la pata solo con la orden verbal.',
+        i18n.t('adiestramiento.perro.tutoriales.tp2.steps.0'),
+        i18n.t('adiestramiento.perro.tutoriales.tp2.steps.1'),
+        i18n.t('adiestramiento.perro.tutoriales.tp2.steps.2'),
+        i18n.t('adiestramiento.perro.tutoriales.tp2.steps.3'),
       ],
     },
     {
       id: 't-p3',
       icon: 'dog',
-      title: 'Echarse ("échate" / "down")',
-      pro_tip: 'Nunca fuerces a tu perro a echarse. Haz que sea su idea. Si no funciona, inténtalo más tarde.',
+      title: i18n.t('adiestramiento.perro.tutoriales.tp3.title'),
+      pro_tip: i18n.t('adiestramiento.perro.tutoriales.tp3.pro_tip'),
       steps: [
-        'Primero, pídele que se siente.',
-        'Sostén un premio cerca de su nariz y baja lentamente tu mano hacia el suelo, entre sus patas.',
-        'Su cabeza lo seguirá y se echará para alcanzarlo. Di "échate" en cuanto lo haga y dale el premio.',
-        '¡Mucha paciencia y positividad!',
+        i18n.t('adiestramiento.perro.tutoriales.tp3.steps.0'),
+        i18n.t('adiestramiento.perro.tutoriales.tp3.steps.1'),
+        i18n.t('adiestramiento.perro.tutoriales.tp3.steps.2'),
+        i18n.t('adiestramiento.perro.tutoriales.tp3.steps.3'),
       ],
     },
     {
       id: 't-p4',
       icon: 'ban',
-      title: 'Dejarlo ("deja eso")',
-      pro_tip:
-        'Este comando puede salvar la vida de tu perro. Practícalo con objetos de bajo valor primero, antes de pasar a comida o tentaciones reales.',
+      title: i18n.t('adiestramiento.perro.tutoriales.tp4.title'),
+      pro_tip: i18n.t('adiestramiento.perro.tutoriales.tp4.pro_tip'),
       steps: [
-        'Coloca un premio poco interesante en el suelo y cúbrelo con tu mano. Di "deja eso".',
-        'Tu perro intentará tomarlo. Ignóralo. Cuando se rinda y se aleje, dale un premio mucho mejor de tu otra mano.',
-        'Repite hasta que al oír "deja eso", ignore el objeto del suelo y te mire a ti esperando el premio bueno.',
+        i18n.t('adiestramiento.perro.tutoriales.tp4.steps.0'),
+        i18n.t('adiestramiento.perro.tutoriales.tp4.steps.1'),
+        i18n.t('adiestramiento.perro.tutoriales.tp4.steps.2'),
       ],
     },
     {
       id: 't-p5',
       icon: 'running',
-      title: 'Venir cuando lo llamas ("ven")',
-      pro_tip: 'Nunca llames a tu perro para regañarlo. El comando "ven" siempre debe tener una consecuencia positiva.',
+      title: i18n.t('adiestramiento.perro.tutoriales.tp5.title'),
+      pro_tip: i18n.t('adiestramiento.perro.tutoriales.tp5.pro_tip'),
       steps: [
-        'Empieza en un lugar cerrado y seguro. Aléjate unos pasos de tu perro.',
-        'Di "ven" con voz alegre y da palmadas. Cuando venga hacia ti, dale muchos elogios y premios.',
-        'Practica en diferentes lugares, aumentando gradualmente la distancia.',
-        'Solo practica al aire libre cuando esté bien entrenado en casa.',
+        i18n.t('adiestramiento.perro.tutoriales.tp5.steps.0'),
+        i18n.t('adiestramiento.perro.tutoriales.tp5.steps.1'),
+        i18n.t('adiestramiento.perro.tutoriales.tp5.steps.2'),
+        i18n.t('adiestramiento.perro.tutoriales.tp5.steps.3'),
       ],
     },
   ],
-};
+});
 
-export const dataGato = {
+const getDataGato = () => ({
   consejos: [
     {
       id: 'g1',
-      title: 'Entiende su lenguaje corporal',
-      description:
-        'Una cola erizada como un cepillo significa miedo. Un parpadeo lento es un beso de gato. Aprender su idioma fortalecerá vuestro vínculo.',
+      title: i18n.t('adiestramiento.gato.consejos.g1.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g1.description'),
       image:
         'https://images.pexels.com/photos/104827/cat-pet-animal-domestic-104827.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'g2',
-      title: 'El arenero perfecto',
-      description:
-        'La regla de oro: un arenero por gato, más uno extra. Mantenlos impecablemente limpios y en lugares tranquilos. A nadie le gusta un baño sucio.',
+      title: i18n.t('adiestramiento.gato.consejos.g2.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g2.description'),
       image:
         'https://images.pexels.com/photos/596590/pexels-photo-596590.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'g3',
-      title: 'El arte de las caricias',
-      description:
-        'A la mayoría de los gatos les encantan las caricias en las mejillas y debajo de la barbilla. Evita la barriga y la cola; suelen ser zonas prohibidas.',
+      title: i18n.t('adiestramiento.gato.consejos.g3.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g3.description'),
       image:
         'https://images.pexels.com/photos/416160/pexels-photo-416160.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'g4',
-      title: 'Enriquecimiento ambiental',
-      description:
-        'Un gato de interior necesita estímulos. Proporciónale rascadores verticales, lugares altos donde trepar y ventanas para observar el exterior.',
+      title: i18n.t('adiestramiento.gato.consejos.g4.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g4.description'),
       image:
         'https://images.pexels.com/photos/1828875/pexels-photo-1828875.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'g5',
-      title: 'El juego es caza',
-      description:
-        'Usa juguetes como varitas con plumas para simular la caza. Permítele "atrapar" a su presa al final para que el juego sea satisfactorio.',
+      title: i18n.t('adiestramiento.gato.consejos.g5.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g5.description'),
       image:
         'https://images.pexels.com/photos/979247/pexels-photo-979247.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
     {
       id: 'g6',
-      title: 'Respeta sus espacios',
-      description:
-        'Los gatos necesitan lugares altos y escondites donde sentirse seguros. No los fuerces a salir de sus refugios, déjalos venir a ti cuando estén listos.',
+      title: i18n.t('adiestramiento.gato.consejos.g6.title'),
+      description: i18n.t('adiestramiento.gato.consejos.g6.description'),
       image:
         'https://images.pexels.com/photos/1741205/pexels-photo-1741205.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=1',
     },
@@ -164,68 +152,65 @@ export const dataGato = {
     {
       id: 't-g1',
       icon: 'bullseye',
-      title: 'Tocar un objetivo ("target")',
-      pro_tip:
-        'El "targeting" es la base de casi todo el adiestramiento felino. ¡Domina esto y podrás enseñar casi cualquier cosa!',
+      title: i18n.t('adiestramiento.gato.tutoriales.tg1.title'),
+      pro_tip: i18n.t('adiestramiento.gato.tutoriales.tg1.pro_tip'),
       steps: [
-        'Usa un objeto como un palito o tu dedo (el "target"). Acércalo a tu gato.',
-        'Por curiosidad, lo tocará con la nariz. Justo cuando lo haga, di "¡sí!" y dale un premio.',
-        'Repite, moviendo el target a diferentes lugares para que tenga que moverse para tocarlo.',
-        'Añade la palabra "toca" justo antes de presentar el target.',
+        i18n.t('adiestramiento.gato.tutoriales.tg1.steps.0'),
+        i18n.t('adiestramiento.gato.tutoriales.tg1.steps.1'),
+        i18n.t('adiestramiento.gato.tutoriales.tg1.steps.2'),
+        i18n.t('adiestramiento.gato.tutoriales.tg1.steps.3'),
       ],
     },
     {
       id: 't-g2',
       icon: 'hand-point-up',
-      title: 'Chocar los cinco',
-      pro_tip: 'Si tu gato no levanta la pata, prueba a tocarle suavemente la pata con tu dedo para animarle a levantarla.',
+      title: i18n.t('adiestramiento.gato.tutoriales.tg2.title'),
+      pro_tip: i18n.t('adiestramiento.gato.tutoriales.tg2.pro_tip'),
       steps: [
-        'Sostén un premio en tu mano cerrada, un poco por encima de su cabeza.',
-        'Cuando levante una pata para tratar de alcanzarlo, di "¡choca!" y dale el premio.',
-        'Practica hasta que levante la pata solo con escuchar la palabra.',
-        'Luego, presenta tu mano abierta y recompénsalo solo cuando su pata toque tu mano.',
+        i18n.t('adiestramiento.gato.tutoriales.tg2.steps.0'),
+        i18n.t('adiestramiento.gato.tutoriales.tg2.steps.1'),
+        i18n.t('adiestramiento.gato.tutoriales.tg2.steps.2'),
+        i18n.t('adiestramiento.gato.tutoriales.tg2.steps.3'),
       ],
     },
     {
       id: 't-g3',
       icon: 'cat',
-      title: 'Ir a su transportín',
-      pro_tip:
-        'Haz que el transportín sea un mueble más de la casa, siempre abierto y con una manta cómoda dentro. Así no lo asociará solo con el veterinario.',
+      title: i18n.t('adiestramiento.gato.tutoriales.tg3.title'),
+      pro_tip: i18n.t('adiestramiento.gato.tutoriales.tg3.pro_tip'),
       steps: [
-        'Usa el "targeting" (del primer tutorial) para guiarlo a tocar el interior del transportín.',
-        'Recompensa cada vez que se acerque o entre voluntariamente.',
-        'Una vez que entre con confianza, empieza a cerrar la puerta por 1 segundo, premia y ábrela.',
-        'Aumenta gradualmente el tiempo con la puerta cerrada. ¡Adiós estrés en los viajes!',
+        i18n.t('adiestramiento.gato.tutoriales.tg3.steps.0'),
+        i18n.t('adiestramiento.gato.tutoriales.tg3.steps.1'),
+        i18n.t('adiestramiento.gato.tutoriales.tg3.steps.2'),
+        i18n.t('adiestramiento.gato.tutoriales.tg3.steps.3'),
       ],
     },
     {
       id: 't-g4',
       icon: 'check-circle',
-      title: 'Sentarse ("sit")',
-      pro_tip: 'Los gatos tienen un periodo de atención corto. Si se frustra o se va, es hora de terminar la sesión.',
+      title: i18n.t('adiestramiento.gato.tutoriales.tg4.title'),
+      pro_tip: i18n.t('adiestramiento.gato.tutoriales.tg4.pro_tip'),
       steps: [
-        'Sostén un premio sabroso justo encima de la cabeza de tu gato.',
-        'Sube lentamente el premio un poco hacia atrás. Para mantener el contacto visual, se sentará.',
-        'En el momento exacto en que su trasero toque el suelo, di "sit" y dale el premio.',
-        '¡Sesiones muy cortas (1-2 minutos) y divertidas son el secreto!',
+        i18n.t('adiestramiento.gato.tutoriales.tg4.steps.0'),
+        i18n.t('adiestramiento.gato.tutoriales.tg4.steps.1'),
+        i18n.t('adiestramiento.gato.tutoriales.tg4.steps.2'),
+        i18n.t('adiestramiento.gato.tutoriales.tg4.steps.3'),
       ],
     },
     {
       id: 't-g5',
       icon: 'volume-up',
-      title: 'Venir cuando lo llamas',
-      pro_tip:
-        'Usa un sonido específico (como un chasquido o silbido) además de su nombre. Los gatos responden mejor a sonidos agudos.',
+      title: i18n.t('adiestramiento.gato.tutoriales.tg5.title'),
+      pro_tip: i18n.t('adiestramiento.gato.tutoriales.tg5.pro_tip'),
       steps: [
-        'Empieza cuando tu gato esté relajado y cerca de ti.',
-        'Di su nombre y haz el sonido que elegiste. Cuando te mire, dale un premio.',
-        'Repite desde distancias cortas, siempre premiando cuando venga.',
-        'Nunca uses este comando para algo negativo, siempre debe ser una experiencia positiva.',
+        i18n.t('adiestramiento.gato.tutoriales.tg5.steps.0'),
+        i18n.t('adiestramiento.gato.tutoriales.tg5.steps.1'),
+        i18n.t('adiestramiento.gato.tutoriales.tg5.steps.2'),
+        i18n.t('adiestramiento.gato.tutoriales.tg5.steps.3'),
       ],
     },
   ],
-};
+});
 
 /**
  * Determina el tipo de mascota (perro o gato) basado en el string de la especie.
@@ -234,7 +219,7 @@ export const dataGato = {
  */
 export const determinarTipoMascota = (especie) => {
   if (!especie || typeof especie !== 'string') {
-    return { tipo: 'desconocido', data: dataPerro, emoji: '🐾' };
+    return { tipo: 'desconocido', data: getDataPerro(), emoji: '🐾' };
   }
 
   const especieLimpia = especie.toLowerCase().trim();
@@ -273,12 +258,12 @@ export const determinarTipoMascota = (especie) => {
   ];
 
   if (palabrasClavePerro.some((p) => especieLimpia.includes(p))) {
-    return { tipo: 'perro', data: dataPerro, emoji: '🐕' };
+    return { tipo: 'perro', data: getDataPerro(), emoji: '🐕' };
   }
 
   if (palabrasClaveGato.some((p) => especieLimpia.includes(p))) {
-    return { tipo: 'gato', data: dataGato, emoji: '🐱' };
+    return { tipo: 'gato', data: getDataGato(), emoji: '🐱' };
   }
 
-  return { tipo: 'desconocido', data: dataPerro, emoji: '🐾' };
+  return { tipo: 'desconocido', data: getDataPerro(), emoji: '🐾' };
 };

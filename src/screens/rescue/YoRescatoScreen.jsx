@@ -15,6 +15,10 @@ import {
 import { Marker } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { ref, push } from 'firebase/database';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
+
 import { db } from '../../config/firebaseConfig';
 import { getMiPerfilUsuario } from '../../services/userService';
 import {
@@ -38,9 +42,8 @@ import {
   ButtonText,
   LoadingContainer,
   LoadingText,
-  colors,
+  getYoRescatoColors,
 } from '../../styles/YoRescatoStyles';
-import { Ionicons } from '@expo/vector-icons';
 
 const fallbackRegion = {
   latitude: -17.3935,
@@ -49,7 +52,14 @@ const fallbackRegion = {
   longitudeDelta: 0.05,
 };
 
+const DEFAULT_COUNTRY_CODE = '591';
+
 const YoRescatoScreen = ({ navigation }) => {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+  const colors = getYoRescatoColors(isDark);
+
   const [region, setRegion] = useState(null);
   const [description, setDescription] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -66,15 +76,16 @@ const YoRescatoScreen = ({ navigation }) => {
   useEffect(() => {
     StatusBar.setBarStyle('light-content', true);
     if (Platform.OS === 'android') {
-      StatusBar.setBackgroundColor('#42a8a1', true);
+      StatusBar.setBackgroundColor(isDark ? '#111827' : '#42a8a1', true);
     }
+
     return () => {
-      StatusBar.setBarStyle('default', true);
+      StatusBar.setBarStyle(isDark ? 'light-content' : 'default', true);
       if (Platform.OS === 'android') {
-        StatusBar.setBackgroundColor('#ffffff', true);
+        StatusBar.setBackgroundColor(isDark ? '#0f172a' : '#ffffff', true);
       }
     };
-  }, []);
+  }, [isDark]);
 
   useEffect(() => {
     const backAction = () => {
@@ -84,20 +95,21 @@ const YoRescatoScreen = ({ navigation }) => {
         contactEmail.trim().length > 0
       ) {
         Alert.alert(
-          'Descartar reporte',
-          '¿Seguro que quieres salir? Se perderá la información escrita.',
+          t('rescues.report.discard_title'),
+          t('rescues.report.discard_message'),
           [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Salir', onPress: () => navigation.goBack() },
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('common.exit'), onPress: () => navigation.goBack() },
           ]
         );
         return true;
       }
       return false;
     };
+
     const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
     return () => backHandler.remove();
-  }, [description, contactPhone, contactEmail, navigation]);
+  }, [description, contactPhone, contactEmail, navigation, t]);
 
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
@@ -106,6 +118,7 @@ const YoRescatoScreen = ({ navigation }) => {
     const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
       setIsKeyboardVisible(false);
     });
+
     return () => {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
@@ -121,6 +134,7 @@ const YoRescatoScreen = ({ navigation }) => {
         setUserProfile(null);
       }
     };
+
     obtenerPerfil();
   }, []);
 
@@ -133,12 +147,13 @@ const YoRescatoScreen = ({ navigation }) => {
         const { status } = await Location.requestForegroundPermissionsAsync();
 
         if (status !== 'granted') {
-          setLocationError('Permisos de ubicación denegados');
+          setLocationError(t('rescues.report.location_denied_short'));
           setRegion(fallbackRegion);
           setIsLocationLoading(false);
+
           Alert.alert(
-            'Ubicación no disponible',
-            'No se dio permiso de ubicación. Se mostrará un mapa general para que ubiques el rescate manualmente.'
+            t('rescues.report.location_unavailable_title'),
+            t('rescues.report.location_unavailable_message')
           );
           return;
         }
@@ -156,20 +171,46 @@ const YoRescatoScreen = ({ navigation }) => {
           longitudeDelta: 0.01,
         });
       } catch (error) {
-        setLocationError(error?.message || 'No se pudo obtener la ubicación');
+        setLocationError(error?.message || t('rescues.report.location_error_short'));
         setRegion(fallbackRegion);
+
         Alert.alert(
-          'Ubicación aproximada',
-          'No se pudo obtener tu ubicación exacta. Igual puedes mover el mapa al lugar correcto.'
+          t('rescues.report.approx_location_title'),
+          t('rescues.report.approx_location_message')
         );
       } finally {
         setIsLocationLoading(false);
       }
     };
-    obtenerUbicacion();
-  }, []);
 
-  const normalizarTelefono = (valor) => valor.replace(/[^\d+]/g, '').trim();
+    obtenerUbicacion();
+  }, [t]);
+
+  const limpiarTelefonoInput = (valor = '') => {
+    return valor.replace(/\D/g, '').slice(0, 15);
+  };
+
+  const normalizarTelefonoWhatsApp = (valor = '') => {
+    const digits = limpiarTelefonoInput(valor);
+
+    if (!digits) return '';
+
+    if (digits.startsWith(DEFAULT_COUNTRY_CODE) && digits.length >= 11 && digits.length <= 15) {
+      return digits;
+    }
+
+    if (digits.length === 8) {
+      return `${DEFAULT_COUNTRY_CODE}${digits}`;
+    }
+
+    if (digits.length >= 11 && digits.length <= 15) {
+      return digits;
+    }
+
+    return digits;
+  };
+
+  const telefonoPreview = contactPhone ? normalizarTelefonoWhatsApp(contactPhone) : '';
 
   const esEmailValido = (email) => {
     if (!email.trim()) return true;
@@ -178,87 +219,118 @@ const YoRescatoScreen = ({ navigation }) => {
 
   const validarDatos = useCallback(() => {
     if (!description.trim()) {
-      Alert.alert('Falta descripción', 'Escribe qué está pasando con el animalito.');
-      descriptionInputRef.current?.focus();
-      return false;
-    }
-    if (description.trim().length < 10) {
       Alert.alert(
-        'Descripción muy corta',
-        'Pon un poquito más de detalle para que puedan ayudar mejor.'
+        t('rescues.report.validation_missing_desc_title'),
+        t('rescues.report.validation_missing_desc_message')
       );
       descriptionInputRef.current?.focus();
       return false;
     }
+
+    if (description.trim().length < 10) {
+      Alert.alert(
+        t('rescues.report.validation_short_desc_title'),
+        t('rescues.report.validation_short_desc_message')
+      );
+      descriptionInputRef.current?.focus();
+      return false;
+    }
+
     if (!region?.latitude || !region?.longitude) {
-      Alert.alert('Ubicación no lista', 'Espera un momento o mueve el mapa manualmente.');
+      Alert.alert(
+        t('rescues.report.validation_location_not_ready_title'),
+        t('rescues.report.validation_location_not_ready_message')
+      );
       return false;
     }
-    const phone = normalizarTelefono(contactPhone);
-    if (phone && phone.length < 7) {
-      Alert.alert('WhatsApp no válido', 'Revisa el número de WhatsApp.');
-      return false;
+
+    const phone = normalizarTelefonoWhatsApp(contactPhone);
+
+    if (contactPhone.trim()) {
+      if (!/^\d+$/.test(limpiarTelefonoInput(contactPhone))) {
+        Alert.alert(
+          t('rescues.report.validation_whatsapp_title'),
+          t('rescues.report.validation_whatsapp_numbers')
+        );
+        return false;
+      }
+
+      const digits = limpiarTelefonoInput(contactPhone);
+      const esBoliviaLocal = digits.length === 8;
+      const esInternacional = phone.length >= 11 && phone.length <= 15;
+
+      if (!esBoliviaLocal && !esInternacional) {
+        Alert.alert(
+          t('rescues.report.validation_whatsapp_title'),
+          t('rescues.report.validation_whatsapp_message')
+        );
+        return false;
+      }
     }
+
     if (!esEmailValido(contactEmail)) {
-      Alert.alert('Correo no válido', 'Revisa el correo que escribiste.');
+      Alert.alert(
+        t('rescues.report.validation_email_title'),
+        t('rescues.report.validation_email_message')
+      );
       return false;
     }
+
     return true;
-  }, [description, region, contactPhone, contactEmail]);
+  }, [description, region, contactPhone, contactEmail, t]);
 
   const enfocarUbicacionActual = async () => {
     try {
       Keyboard.dismiss();
+
       const location = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
         timeout: 10000,
       });
+
       const newRegion = {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       };
+
       setRegion(newRegion);
       mapRef.current?.animateToRegion(newRegion, 1000);
     } catch {
-      Alert.alert('No se pudo actualizar', 'No se pudo obtener tu ubicación actual.');
+      Alert.alert(
+        t('rescues.report.refresh_location_error_title'),
+        t('rescues.report.refresh_location_error_message')
+      );
     }
   };
 
   const handleRegionChange = useCallback((newRegion) => {
-    if (
-      newRegion &&
-      !Number.isNaN(newRegion.latitude) &&
-      !Number.isNaN(newRegion.longitude)
-    ) {
+    if (newRegion && !Number.isNaN(newRegion.latitude) && !Number.isNaN(newRegion.longitude)) {
       setRegion(newRegion);
     }
   }, []);
 
   const handleLimpiar = useCallback(() => {
-    Alert.alert(
-      'Limpiar formulario',
-      '¿Seguro que quieres borrar lo escrito?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Limpiar',
-          onPress: () => {
-            setDescription('');
-            setContactPhone('');
-            setContactEmail('');
-          },
+    Alert.alert(t('rescues.report.clear_title'), t('rescues.report.clear_message'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.clear'),
+        onPress: () => {
+          setDescription('');
+          setContactPhone('');
+          setContactEmail('');
         },
-      ]
-    );
-  }, []);
+      },
+    ]);
+  }, [t]);
 
   const handlePublicar = async () => {
     Keyboard.dismiss();
+
     if (!validarDatos()) return;
 
-    const phone = normalizarTelefono(contactPhone);
+    const phone = normalizarTelefonoWhatsApp(contactPhone);
     const email = contactEmail.trim();
 
     try {
@@ -268,7 +340,7 @@ const YoRescatoScreen = ({ navigation }) => {
         userProfile?.nombre ||
         userProfile?.nombres ||
         userProfile?.email ||
-        'Usuario invitado';
+        t('rescues.report.guest_user');
 
       const rescateData = {
         descripcion: description.trim(),
@@ -304,17 +376,17 @@ const YoRescatoScreen = ({ navigation }) => {
       setContactEmail('');
 
       Alert.alert(
-        'Rescate publicado',
-        'Tu rescate ya fue publicado.\n\nPor favor espera unos minutos a que alguien acepte el rescate o se comunique contigo. Así el animalito no se queda solo.',
+        t('rescues.report.success_title'),
+        t('rescues.report.success_message'),
         [
-          { text: 'Ver rescates', onPress: () => navigation.navigate('RescatesMain') },
-          { text: 'Publicar otro', style: 'cancel' },
+          { text: t('rescues.report.view_rescues'), onPress: () => navigation.navigate('RescatesMain') },
+          { text: t('rescues.report.publish_another'), style: 'cancel' },
         ]
       );
     } catch (error) {
       Alert.alert(
-        'Error al publicar',
-        'No se pudo publicar el rescate. Revisa tu internet e intenta otra vez.'
+        t('common.error'),
+        t('rescues.report.publish_error_message')
       );
       console.error('Error publicando rescate:', error);
     } finally {
@@ -322,28 +394,29 @@ const YoRescatoScreen = ({ navigation }) => {
     }
   };
 
-  const hasContent =
-    description.length > 0 || contactPhone.length > 0 || contactEmail.length > 0;
+  const hasContent = description.length > 0 || contactPhone.length > 0 || contactEmail.length > 0;
 
   if (isLocationLoading) {
     return (
-      <Container>
-        <Header>
+      <Container dark={isDark}>
+        <Header dark={isDark}>
           <HeaderContent>
             <BackButton onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={24} color="#ffffff" />
             </BackButton>
+
             <HeaderTitleContainer>
-              <HeaderTitle>Reportar rescate</HeaderTitle>
-              <HeaderSubtitle>Obteniendo ubicación...</HeaderSubtitle>
+              <HeaderTitle>{t('rescues.report.title')}</HeaderTitle>
+              <HeaderSubtitle>{t('rescues.report.loading_location_subtitle')}</HeaderSubtitle>
             </HeaderTitleContainer>
           </HeaderContent>
         </Header>
-        <LoadingContainer>
-          <Ionicons name="location-outline" size={48} color="#42a8a1" />
-          <LoadingText>Obteniendo tu ubicación...</LoadingText>
-          <LoadingText style={{ fontSize: 14, marginTop: 8, opacity: 0.7 }}>
-            Esto puede tardar unos segundos
+
+        <LoadingContainer dark={isDark}>
+          <Ionicons name="location-outline" size={48} color={colors.primary} />
+          <LoadingText dark={isDark}>{t('rescues.report.loading_location')}</LoadingText>
+          <LoadingText dark={isDark} style={{ fontSize: 14, marginTop: 8, opacity: 0.7 }}>
+            {t('rescues.report.loading_location_hint')}
           </LoadingText>
         </LoadingContainer>
       </Container>
@@ -352,39 +425,41 @@ const YoRescatoScreen = ({ navigation }) => {
 
   if (!region) {
     return (
-      <Container>
-        <Header>
+      <Container dark={isDark}>
+        <Header dark={isDark}>
           <HeaderContent>
             <BackButton onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={24} color="#ffffff" />
             </BackButton>
+
             <HeaderTitleContainer>
-              <HeaderTitle>Reportar rescate</HeaderTitle>
-              <HeaderSubtitle>No se pudo cargar el mapa</HeaderSubtitle>
+              <HeaderTitle>{t('rescues.report.title')}</HeaderTitle>
+              <HeaderSubtitle>{t('rescues.report.map_error_subtitle')}</HeaderSubtitle>
             </HeaderTitleContainer>
           </HeaderContent>
         </Header>
-        <LoadingContainer>
-          <Ionicons name="alert-circle-outline" size={48} color="#ef4444" />
-          <LoadingText>No se pudo cargar el mapa</LoadingText>
+
+        <LoadingContainer dark={isDark}>
+          <Ionicons name="alert-circle-outline" size={48} color={colors.error} />
+          <LoadingText dark={isDark}>{t('rescues.report.map_error_title')}</LoadingText>
         </LoadingContainer>
       </Container>
     );
   }
 
   return (
-    <Container>
-      <Header>
+    <Container dark={isDark}>
+      <Header dark={isDark}>
         <HeaderContent>
           <BackButton
             onPress={() => {
               if (description.trim() || contactPhone.trim() || contactEmail.trim()) {
                 Alert.alert(
-                  'Descartar reporte',
-                  '¿Seguro que quieres salir? Se perderá la información escrita.',
+                  t('rescues.report.discard_title'),
+                  t('rescues.report.discard_message'),
                   [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Salir', onPress: () => navigation.goBack() },
+                    { text: t('common.cancel'), style: 'cancel' },
+                    { text: t('common.exit'), onPress: () => navigation.goBack() },
                   ]
                 );
               } else {
@@ -396,11 +471,11 @@ const YoRescatoScreen = ({ navigation }) => {
           </BackButton>
 
           <HeaderTitleContainer>
-            <HeaderTitle>Reportar rescate</HeaderTitle>
+            <HeaderTitle>{t('rescues.report.title')}</HeaderTitle>
             <HeaderSubtitle>
               {locationError
-                ? 'Ubicación aproximada, mueve el mapa'
-                : 'Ubica y describe la situación'}
+                ? t('rescues.report.approx_location_short')
+                : t('rescues.report.header_subtitle')}
             </HeaderSubtitle>
           </HeaderTitleContainer>
 
@@ -418,7 +493,7 @@ const YoRescatoScreen = ({ navigation }) => {
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <ContentContainer>
             {!isKeyboardVisible && (
-              <MapContainer>
+              <MapContainer dark={isDark}>
                 <StyledMap
                   ref={mapRef}
                   region={region}
@@ -433,9 +508,9 @@ const YoRescatoScreen = ({ navigation }) => {
                 >
                   <Marker
                     coordinate={region}
-                    title="Ubicación del rescate"
-                    description="Mueve el mapa para ajustar el lugar exacto"
-                    pinColor="#ef4444"
+                    title={t('rescues.report.map_marker_title')}
+                    description={t('rescues.report.map_marker_desc')}
+                    pinColor={colors.error}
                   />
                 </StyledMap>
 
@@ -446,27 +521,29 @@ const YoRescatoScreen = ({ navigation }) => {
                       bottom: 10,
                       left: 10,
                       right: 10,
-                      backgroundColor: 'rgba(255,255,255,0.95)',
+                      backgroundColor: isDark ? 'rgba(17,24,39,0.95)' : 'rgba(255,255,255,0.95)',
                       borderRadius: 10,
                       padding: 10,
+                      borderWidth: 1,
+                      borderColor: isDark ? colors.border : '#fde68a',
                     }}
                   >
                     <Text
                       style={{
                         fontSize: 12,
                         textAlign: 'center',
-                        color: '#b45309',
+                        color: isDark ? '#fcd34d' : '#b45309',
                         fontWeight: '600',
                       }}
                     >
-                      Ubicación aproximada. Mueve el mapa al punto correcto.
+                      {t('rescues.report.map_approx_hint')}
                     </Text>
                   </View>
                 ) : null}
               </MapContainer>
             )}
 
-            <FormContainer>
+            <FormContainer dark={isDark}>
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -475,13 +552,15 @@ const YoRescatoScreen = ({ navigation }) => {
                 contentContainerStyle={{ paddingBottom: 40 }}
               >
                 <InputContainer>
-                  <InputLabel>
-                    <Ionicons name="create-outline" size={18} color="#42a8a1" />{' '}
-                    Describe la situación *
+                  <InputLabel dark={isDark}>
+                    <Ionicons name="create-outline" size={18} color={colors.primary} />{' '}
+                    {t('rescues.report.description_label')}
                   </InputLabel>
+
                   <Input
                     ref={descriptionInputRef}
-                    placeholder="Ej: Perrito herido, está solo y parece asustado..."
+                    placeholder={t('rescues.report.description_placeholder')}
+                    placeholderTextColor={isDark ? '#94a3b8' : '#9ca3af'}
                     value={description}
                     onChangeText={setDescription}
                     multiline
@@ -492,63 +571,113 @@ const YoRescatoScreen = ({ navigation }) => {
                     autoCorrect
                     spellCheck
                     editable={!isPublishing}
+                    dark={isDark}
                   />
-                  <CharacterCount isNearLimit={description.length > 250}>
-                    {description.length}/300 caracteres
+
+                  <CharacterCount isNearLimit={description.length > 250} dark={isDark}>
+                    {description.length}/300 {t('rescues.report.characters')}
                   </CharacterCount>
                 </InputContainer>
 
                 <InputContainer>
-                  <InputLabel>
-                    <Ionicons name="logo-whatsapp" size={18} color="#42a8a1" /> WhatsApp
-                    (opcional)
+                  <InputLabel dark={isDark}>
+                    <Ionicons name="logo-whatsapp" size={18} color={colors.primary} />{' '}
+                    {t('rescues.report.whatsapp_label')}
                   </InputLabel>
+
                   <Input
-                    placeholder="Ej: 72233445"
+                    placeholder={t('rescues.report.whatsapp_placeholder')}
+                    placeholderTextColor={isDark ? '#94a3b8' : '#9ca3af'}
                     value={contactPhone}
-                    onChangeText={setContactPhone}
-                    keyboardType="phone-pad"
+                    onChangeText={(text) => setContactPhone(limpiarTelefonoInput(text))}
+                    keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'phone-pad'}
                     editable={!isPublishing}
-                    maxLength={20}
+                    maxLength={15}
+                    dark={isDark}
                   />
+
+                  <View
+                    style={{
+                      marginTop: 8,
+                      backgroundColor: isDark ? '#052e16' : '#f0fdf4',
+                      borderRadius: 10,
+                      padding: 10,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#166534' : '#bbf7d0',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: isDark ? '#86efac' : '#166534',
+                        fontSize: 12,
+                        lineHeight: 18,
+                        fontWeight: '600',
+                      }}
+                    >
+                      {t('rescues.report.whatsapp_help')}
+                    </Text>
+
+                    {contactPhone.trim() ? (
+                      <Text
+                        style={{
+                          marginTop: 6,
+                          color: isDark ? '#86efac' : '#15803d',
+                          fontSize: 12,
+                          lineHeight: 18,
+                        }}
+                      >
+                        {t('rescues.report.whatsapp_saved_as')}{' '}
+                        {telefonoPreview || t('rescues.report.invalid_number')}
+                      </Text>
+                    ) : null}
+                  </View>
                 </InputContainer>
 
                 <InputContainer>
-                  <InputLabel>
-                    <Ionicons name="mail-outline" size={18} color="#42a8a1" /> Correo
-                    (opcional)
+                  <InputLabel dark={isDark}>
+                    <Ionicons name="mail-outline" size={18} color={colors.primary} />{' '}
+                    {t('rescues.report.email_label')}
                   </InputLabel>
+
                   <Input
-                    placeholder="Ej: correo@ejemplo.com"
+                    placeholder={t('rescues.report.email_placeholder')}
+                    placeholderTextColor={isDark ? '#94a3b8' : '#9ca3af'}
                     value={contactEmail}
                     onChangeText={setContactEmail}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     editable={!isPublishing}
                     maxLength={120}
+                    dark={isDark}
                   />
                 </InputContainer>
 
                 <View
                   style={{
-                    backgroundColor: '#f0f9ff',
+                    backgroundColor: isDark ? '#082f49' : '#f0f9ff',
                     borderRadius: 12,
                     padding: 12,
                     marginBottom: 14,
+                    borderWidth: 1,
+                    borderColor: isDark ? '#1d4ed8' : '#bfdbfe',
                   }}
                 >
-                  <Text style={{ color: '#1e3a8a', fontSize: 13, lineHeight: 18 }}>
-                    El WhatsApp y el correo son opcionales. Si no quieres compartirlos,
-                    igual puedes publicar el rescate con solo la descripción.
+                  <Text
+                    style={{
+                      color: isDark ? '#93c5fd' : '#1e3a8a',
+                      fontSize: 13,
+                      lineHeight: 18,
+                    }}
+                  >
+                    {t('rescues.report.optional_contact_info')}
                   </Text>
                 </View>
 
                 <ButtonContainer>
                   <Button
                     onPress={handlePublicar}
-                    disabled={
-                      isPublishing || !description.trim() || description.trim().length < 10
-                    }
+                    disabled={isPublishing || !description.trim() || description.trim().length < 10}
+                    dark={isDark}
                   >
                     <Ionicons
                       name={isPublishing ? 'hourglass-outline' : 'heart-outline'}
@@ -556,7 +685,9 @@ const YoRescatoScreen = ({ navigation }) => {
                       color="#ffffff"
                     />
                     <ButtonText>
-                      {isPublishing ? 'Publicando...' : 'Publicar rescate'}
+                      {isPublishing
+                        ? t('rescues.report.publishing')
+                        : t('rescues.report.publish_button')}
                     </ButtonText>
                   </Button>
 
@@ -588,7 +719,7 @@ const YoRescatoScreen = ({ navigation }) => {
                           lineHeight: 20,
                         }}
                       >
-                        Limpiar formulario
+                        {t('rescues.report.clear_form')}
                       </Text>
                     </TouchableOpacity>
                   )}

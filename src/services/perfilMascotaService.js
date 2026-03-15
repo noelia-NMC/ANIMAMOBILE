@@ -11,6 +11,17 @@ export const getMisPerfiles = async () => {
   }
 };
 
+// Obtener contexto de clínica por perfil
+export const getContextoClinicaPerfil = async (mascotaId) => {
+  try {
+    const response = await API.get(`/perfiles-mascotas/${mascotaId}/clinica-contexto`);
+    return response.data;
+  } catch (error) {
+    console.error('Error en getContextoClinicaPerfil:', error.response?.data);
+    throw error.response?.data || new Error('Error al obtener contexto de clínica');
+  }
+};
+
 // Registrar perfil
 export const registrarPerfilMascota = async (datosMascota) => {
   try {

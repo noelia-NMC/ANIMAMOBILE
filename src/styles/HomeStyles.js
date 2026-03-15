@@ -4,8 +4,7 @@ import { Dimensions, Platform } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
-// Paleta de colores refinada
-const colors = {
+const lightColors = {
   primary: '#42a8a1',
   primaryDark: '#2d6e68',
   secondary: '#5dc1b9',
@@ -21,23 +20,53 @@ const colors = {
   shadowLight: '#ffffff',
   shadowDark: 'rgba(163, 177, 198, 0.6)',
   chatbot: '#42a8a1',
+  modalBackground: '#ffffff',
+  modalTitle: '#333333',
+  petSelectActive: '#eef6ff',
+  addPetBackground: '#e8f5e9',
+  addPetText: '#388e3c',
 };
+
+const darkColors = {
+  primary: '#42a8a1',
+  primaryDark: '#2d6e68',
+  secondary: '#5dc1b9',
+  accent: '#8ae0db',
+  accentLight: '#b5ffff',
+  background: '#0f172a',
+  surface: '#1e293b',
+  textPrimary: '#f1f5f9',
+  textSecondary: '#94a3b8',
+  textTertiary: '#64748b',
+  border: '#334155',
+  error: '#ef4444',
+  shadowLight: 'rgba(255, 255, 255, 0.03)',
+  shadowDark: 'rgba(0, 0, 0, 0.45)',
+  chatbot: '#42a8a1',
+  modalBackground: '#1e293b',
+  modalTitle: '#f1f5f9',
+  petSelectActive: '#243244',
+  addPetBackground: '#0f2d24',
+  addPetText: '#86efac',
+};
+
+const getColors = (dark) => (dark ? darkColors : lightColors);
 
 export const Container = styled.View`
   flex: 1;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).background};
 `;
 
 export const CenteredContainer = styled.View`
   flex: 1;
   justify-content: center;
   align-items: center;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).background};
   padding: 24px;
 `;
 
 export const GradientHeader = styled(LinearGradient)`
-  padding-top: 30px; 
+  padding-top: 30px;
   padding-bottom: 50px;
   padding-horizontal: 24px;
   border-bottom-left-radius: 50px;
@@ -54,6 +83,7 @@ export const HeaderRow = styled.View`
   justify-content: space-between;
   align-items: center;
 `;
+
 export const HeaderSubCont = styled.View`
   flex-direction: center;
   align-items: center;
@@ -79,13 +109,13 @@ export const NotificationBadge = styled.View`
   position: absolute;
   right: -5px;
   top: -5px;
-  background-color: ${colors.error};
+  background-color: ${({ dark }) => getColors(dark).error};
   border-radius: 10px;
   min-width: 20px;
   height: 20px;
   justify-content: center;
   align-items: center;
-  border: 2px solid ${colors.primary};
+  border: 2px solid ${({ dark }) => getColors(dark).primary};
 `;
 
 export const NotificationText = styled.Text`
@@ -110,43 +140,47 @@ export const WelcomeSection = styled.View`
   align-items: center;
   margin-bottom: 24px;
   padding: 20px;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).surface};
   border-radius: 24px;
-  shadow-color: ${colors.shadowDark};
+  shadow-color: ${({ dark }) => getColors(dark).shadowDark};
   shadow-offset: 6px 6px;
-  shadow-opacity: 1;
+  shadow-opacity: ${({ dark }) => (dark ? 0.5 : 1)};
   shadow-radius: 12px;
   ${Platform.select({
     android: { elevation: 8 },
-    ios: `box-shadow: -6px -6px 12px ${colors.shadowLight};`
+    ios: `
+      box-shadow: -6px -6px 12px rgba(255, 255, 255, 0.04);
+    `,
   })}
 `;
 
 export const WelcomeMessage = styled.Text`
   font-size: 22px;
   font-weight: 700;
-  color: ${colors.textPrimary};
+  color: ${({ dark }) => getColors(dark).textPrimary};
 `;
 
 export const WelcomeName = styled.Text`
   font-size: 15px;
-  color: ${colors.textSecondary};
+  color: ${({ dark }) => getColors(dark).textSecondary};
   font-weight: 500;
 `;
 
 export const PetAvatarContainer = styled.TouchableOpacity`
-   width: 70px;
-   height: 70px;
-   border-radius: 35px;
-   background-color: ${colors.background};
-   padding: 4px;
-  shadow-color: ${colors.shadowDark};
+  width: 70px;
+  height: 70px;
+  border-radius: 35px;
+  background-color: ${({ dark }) => getColors(dark).surface};
+  padding: 4px;
+  shadow-color: ${({ dark }) => getColors(dark).shadowDark};
   shadow-offset: 4px 4px;
-  shadow-opacity: 1;
+  shadow-opacity: ${({ dark }) => (dark ? 0.45 : 1)};
   shadow-radius: 8px;
   ${Platform.select({
     android: { elevation: 6 },
-    ios: `box-shadow: -4px -4px 8px ${colors.shadowLight};`
+    ios: `
+      box-shadow: -4px -4px 8px rgba(255, 255, 255, 0.04);
+    `,
   })}
 `;
 
@@ -164,17 +198,19 @@ export const CardsGrid = styled.View`
 
 export const Card = styled.TouchableOpacity`
   width: ${(width - 60) / 2}px;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).surface};
   border-radius: 20px;
   overflow: visible;
   margin-bottom: 20px;
-  shadow-color: ${colors.shadowDark};
+  shadow-color: ${({ dark }) => getColors(dark).shadowDark};
   shadow-offset: 8px 8px;
-  shadow-opacity: 1;
+  shadow-opacity: ${({ dark }) => (dark ? 0.45 : 1)};
   shadow-radius: 16px;
   ${Platform.select({
     android: { elevation: 10 },
-    ios: `box-shadow: -8px -8px 16px ${colors.shadowLight};`
+    ios: `
+      box-shadow: -8px -8px 16px rgba(255, 255, 255, 0.04);
+    `,
   })}
 `;
 
@@ -194,7 +230,7 @@ export const CardIcon = styled.View`
 
 export const CardContent = styled.View`
   padding: 16px;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).surface};
   border-bottom-left-radius: 20px;
   border-bottom-right-radius: 20px;
   min-height: 90px;
@@ -203,13 +239,13 @@ export const CardContent = styled.View`
 export const CardTitle = styled.Text`
   font-size: 16px;
   font-weight: 700;
-  color: ${colors.textPrimary};
+  color: ${({ dark }) => getColors(dark).textPrimary};
   margin-bottom: 5px;
 `;
 
 export const CardDescription = styled.Text`
   font-size: 12px;
-  color: ${colors.textSecondary};
+  color: ${({ dark }) => getColors(dark).textSecondary};
   line-height: 16px;
 `;
 
@@ -226,17 +262,19 @@ export const BottomNavigation = styled.View`
   height: 60px;
   width: 95%;
   margin-bottom: 25px;
-  background-color: ${colors.background};
+  background-color: ${({ dark }) => getColors(dark).surface};
   border-radius: 25px;
   justify-content: space-around;
   align-items: center;
-  shadow-color: ${colors.shadowDark};
+  shadow-color: ${({ dark }) => getColors(dark).shadowDark};
   shadow-offset: 10px 10px;
-  shadow-opacity: 1;
+  shadow-opacity: ${({ dark }) => (dark ? 0.45 : 1)};
   shadow-radius: 20px;
-   ${Platform.select({
+  ${Platform.select({
     android: { elevation: 12 },
-    ios: `box-shadow: -10px -10px 20px ${colors.shadowLight};`
+    ios: `
+      box-shadow: -10px -10px 20px rgba(255, 255, 255, 0.04);
+    `,
   })}
 `;
 
@@ -250,8 +288,9 @@ export const NavButton = styled.TouchableOpacity`
 
 export const NavButtonText = styled.Text`
   font-size: 11px;
-  color: ${props => (props.active ? colors.primary : colors.textTertiary)};
-  font-weight: ${props => (props.active ? '700' : '500')};
+  color: ${({ active, dark }) =>
+    active ? getColors(dark).primary : getColors(dark).textTertiary};
+  font-weight: ${({ active }) => (active ? '700' : '500')};
 `;
 
 export const QuickActionButton = styled.TouchableOpacity`
@@ -260,10 +299,10 @@ export const QuickActionButton = styled.TouchableOpacity`
   width: 68px;
   height: 68px;
   border-radius: 34px;
-  background-color: ${colors.primary};
+  background-color: ${({ dark }) => getColors(dark).primary};
   justify-content: center;
   align-items: center;
-  shadow-color: ${colors.primary};
+  shadow-color: ${({ dark }) => getColors(dark).primary};
   shadow-offset: 0px 8px;
   shadow-opacity: 0.4;
   shadow-radius: 15px;
@@ -276,24 +315,24 @@ export const ChangePetIcon = styled.View`
   position: absolute;
   bottom: -4px;
   right: -4px;
-  background-color: ${colors.primary};
+  background-color: ${({ dark }) => getColors(dark).primary};
   border-radius: 10px;
   padding: 3px;
   border: 2px solid #fff;
   elevation: 8;
 `;
 
-export const ChatbotButton = styled.TouchableOpacity`
+export const ChatbotButton = styled.View`
   position: absolute;
   bottom: 120px;
   right: 20px;
   width: 60px;
   height: 60px;
   border-radius: 30px;
-  background-color: ${colors.chatbot};
+  background-color: ${({ dark }) => getColors(dark).chatbot};
   justify-content: center;
   align-items: center;
-  shadow-color: ${colors.chatbot};
+  shadow-color: ${({ dark }) => getColors(dark).chatbot};
   shadow-offset: 0px 6px;
   shadow-opacity: 0.4;
   shadow-radius: 12px;
@@ -311,7 +350,7 @@ export const ModalOverlay = styled.TouchableOpacity.attrs({
 `;
 
 export const ModalContentContainer = styled.View`
-  background-color: #fff;
+  background-color: ${({ dark }) => getColors(dark).modalBackground};
   border-radius: 20px;
   padding: 20px;
   width: 100%;
@@ -333,7 +372,7 @@ export const ModalHeader = styled.View`
 export const ModalTitle = styled.Text`
   font-size: 20px;
   font-weight: bold;
-  color: #333;
+  color: ${({ dark }) => getColors(dark).modalTitle};
   text-align: center;
   flex: 1;
 `;
@@ -347,8 +386,9 @@ export const PetSelectItem = styled.TouchableOpacity`
   align-items: center;
   padding: 15px;
   border-bottom-width: 1px;
-  border-bottom-color: #eee;
-  background-color: ${props => props.isActive ? '#eef6ff' : 'transparent'};
+  border-bottom-color: ${({ dark }) => getColors(dark).border};
+  background-color: ${({ isActive, dark }) =>
+    isActive ? getColors(dark).petSelectActive : 'transparent'};
   border-radius: 12px;
   margin-bottom: 10px;
 `;
@@ -363,7 +403,7 @@ export const PetSelectAvatar = styled.Image`
 export const PetSelectName = styled.Text`
   font-size: 18px;
   font-weight: 600;
-  color: #333;
+  color: ${({ dark }) => getColors(dark).textPrimary};
 `;
 
 export const AddPetButton = styled.TouchableOpacity`
@@ -373,12 +413,12 @@ export const AddPetButton = styled.TouchableOpacity`
   padding: 15px;
   margin-top: 15px;
   border-radius: 12px;
-  background-color: #e8f5e9;
+  background-color: ${({ dark }) => getColors(dark).addPetBackground};
 `;
 
 export const AddPetButtonText = styled.Text`
   font-size: 16px;
   font-weight: bold;
-  color: #388e3c;
+  color: ${({ dark }) => getColors(dark).addPetText};
   margin-left: 10px;
 `;

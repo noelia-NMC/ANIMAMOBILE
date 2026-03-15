@@ -1,12 +1,11 @@
-// src/screens/perfil/AjustesScreen.jsx
-
-import React from 'react';
-import { Switch, Alert, Linking } from 'react-native';
-import { Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useMemo, useState } from 'react';
+import { Switch, Alert, Linking, Modal } from 'react-native';
+import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CommonActions } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../../context/SettingsContext';
+
 import {
   Container,
   Header,
@@ -24,25 +23,51 @@ import {
   VersionText,
   LogoutButton,
   LogoutButtonText,
-  UnitsSelector,
-  UnitOption,
-  UnitText
+  SegmentedSelector,
+  SegmentOption,
+  SegmentText,
+  TermsModalOverlay,
+  TermsModalCard,
+  TermsModalHeader,
+  TermsModalTitle,
+  TermsModalContent,
+  TermsText,
+  TermsModalFooter,
+  TermsButton,
+  TermsButtonText,
 } from '../../styles/AjustesStyles';
 
 const AjustesScreen = ({ navigation }) => {
   const { t } = useTranslation();
-  const { settings, updateLanguage, updateNotification, updateTemperatureUnit } = useSettings();
+  const { settings, updateLanguage, updateNotification, updateTheme } = useSettings();
+
+  const [termsVisible, setTermsVisible] = useState(false);
 
   const BRAND = 'ANIMA';
-  const APP_VERSION = '1.0.3';
+  const APP_VERSION = '1.0.0';
+  const SUPPORT_EMAIL = 'anima.monitoreo.rescate@gmail.com';
+  const isDark = settings.theme === 'dark';
+
+  const termsText = useMemo(
+    () =>
+      t('settings.terms_placeholder_long', {
+        brand: BRAND,
+      }),
+    [t]
+  );
 
   const cerrarSesion = async () => {
     try {
       await AsyncStorage.multiRemove(['userToken', 'welcomeShown']);
-      navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        })
+      );
     } catch (error) {
       console.error('Error al cerrar sesión:', error);
-      Alert.alert(t('settings.error_alert'), 'No se pudo cerrar la sesión.');
+      Alert.alert(t('settings.error_alert'), t('settings.logout_error'));
     }
   };
 
@@ -52,50 +77,72 @@ const AjustesScreen = ({ navigation }) => {
       t('settings.logout_confirm_message'),
       [
         { text: t('settings.cancel'), style: 'cancel' },
-        { text: t('settings.yes_logout'), onPress: cerrarSesion, style: 'destructive' }
+        {
+          text: t('settings.yes_logout'),
+          onPress: cerrarSesion,
+          style: 'destructive',
+        },
       ]
     );
   };
 
-  const showComingSoonAlert = (feature) => {
-    Alert.alert(t('settings.coming_soon_title'), t('settings.coming_soon_message', { feature }));
-  };
-
   const contactSupport = () => {
-    Linking.openURL(`mailto:soporte@anima.app?subject=Ayuda%20desde%20${BRAND}`)
-      .catch(() => Alert.alert(t('settings.error_alert'), t('settings.error_open_mail')));
+    const subject = encodeURIComponent('[SOPORTE ANIMA] Ayuda con la app');
+    const body = encodeURIComponent(
+      `Hola equipo ANIMA,\n\nNecesito ayuda con la aplicación.\n\nDetalle del problema:\n- \n- \n- \n\nGracias.`
+    );
+
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`).catch(() =>
+      Alert.alert(t('settings.error_alert'), t('settings.error_open_mail'))
+    );
   };
 
   const proposeFeature = () => {
-    Linking.openURL(`mailto:ideas@anima.app?subject=Propuesta%20de%20Nueva%20Función%20(${BRAND})`)
-      .catch(() => Alert.alert(t('settings.error_alert'), t('settings.error_open_mail')));
+    const subject = encodeURIComponent('[PROPUESTA ANIMA] Nueva función para la app');
+    const body = encodeURIComponent(
+      `Hola equipo ANIMA,\n\nQuiero proponer una mejora para la app.\n\nIdea:\n- \n\n¿Para qué serviría?\n- \n\nGracias.`
+    );
+
+    Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`).catch(() =>
+      Alert.alert(t('settings.error_alert'), t('settings.error_open_mail'))
+    );
   };
 
   const onToggleEventos = async (value) => {
-    // si lo apaga, avisamos (porque cancelar todo depende de tu NotificationService)
     if (value === false) {
       Alert.alert(
-        'Recordatorios desactivados',
-        'Ya no se programarán nuevos recordatorios de eventos.\n\nOjo: los recordatorios que ya tenías programados pueden seguir apareciendo si ya estaban creados.'
+        t('settings.event_reminders_disabled_title'),
+        t('settings.event_reminders_disabled_message')
       );
     }
     await updateNotification('eventos', value);
   };
 
-  return (
-    <Container>
-      <Scroll showsVerticalScrollIndicator={false}>
-        {/* NOTIFICACIONES */}
-        <Section>
-          <SectionTitle>{t('settings.notifications_section')}</SectionTitle>
+  const onToggleRescates = async (value) => {
+    if (value === true) {
+      Alert.alert(
+        t('settings.rescues_alerts_title'),
+        t('settings.rescues_alerts_message')
+      );
+    }
+    await updateNotification('rescates', value);
+  };
 
-          <SettingRow activeOpacity={1}>
+  return (
+    <Container dark={isDark}>
+      <Scroll showsVerticalScrollIndicator={false}>
+        <Section>
+          <SectionTitle dark={isDark}>{t('settings.notifications_section')}</SectionTitle>
+
+          <SettingRow activeOpacity={1} dark={isDark}>
             <SettingIconContainer color="#007aff">
               <Ionicons name="calendar" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.event_reminders')}</SettingTitle>
-              <SettingSubtitle>Te avisa antes de tus eventos</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.event_reminders')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.event_reminders_subtitle')}
+              </SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
               <Switch
@@ -106,159 +153,199 @@ const AjustesScreen = ({ navigation }) => {
             </SettingAction>
           </SettingRow>
 
-          <SettingRow activeOpacity={1}>
+          <SettingRow activeOpacity={1} dark={isDark}>
             <SettingIconContainer color="#5ac8fa">
               <MaterialCommunityIcons name="crosshairs-gps" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.new_rescues')}</SettingTitle>
-              <SettingSubtitle>Cuando haya rescates cerca o nuevos</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.new_rescues')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.new_rescues_subtitle')}
+              </SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
               <Switch
                 value={settings.notifications.rescates}
-                onValueChange={(value) => updateNotification('rescates', value)}
+                onValueChange={onToggleRescates}
                 trackColor={{ false: '#d1d1d6', true: '#34c759' }}
               />
             </SettingAction>
           </SettingRow>
         </Section>
 
-        {/* PREFERENCIAS */}
         <Section>
-          <SectionTitle>{t('settings.preferences_section')}</SectionTitle>
+          <SectionTitle dark={isDark}>{t('settings.preferences_section')}</SectionTitle>
 
-          <SettingRow activeOpacity={1}>
+          <SettingRow activeOpacity={1} dark={isDark}>
             <SettingIconContainer color="#333">
               <Ionicons name="language" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.language')}</SettingTitle>
-              <SettingSubtitle>{t('settings.language_subtitle')}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.language')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.language_subtitle')}
+              </SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
-              <UnitsSelector>
-                <UnitOption
+              <SegmentedSelector dark={isDark}>
+                <SegmentOption
                   active={settings.language === 'es'}
+                  dark={isDark}
                   onPress={() => updateLanguage('es')}
                 >
-                  <UnitText active={settings.language === 'es'}>ES</UnitText>
-                </UnitOption>
-                <UnitOption
+                  <SegmentText active={settings.language === 'es'} dark={isDark}>
+                    ES
+                  </SegmentText>
+                </SegmentOption>
+                <SegmentOption
                   active={settings.language === 'en'}
+                  dark={isDark}
                   onPress={() => updateLanguage('en')}
                 >
-                  <UnitText active={settings.language === 'en'}>EN</UnitText>
-                </UnitOption>
-              </UnitsSelector>
+                  <SegmentText active={settings.language === 'en'} dark={isDark}>
+                    EN
+                  </SegmentText>
+                </SegmentOption>
+              </SegmentedSelector>
             </SettingAction>
           </SettingRow>
 
-          <SettingRow onPress={() => showComingSoonAlert(t('settings.appearance'))}>
-            <SettingIconContainer color="#8e8e93">
-              <Ionicons name="contrast" size={20} color="#fff" />
+          <SettingRow activeOpacity={1} dark={isDark}>
+            <SettingIconContainer color="#8b5cf6">
+              <Ionicons name="moon" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.appearance')}</SettingTitle>
-              <SettingSubtitle>{t('settings.appearance_subtitle')}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.appearance')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.appearance_subtitle_real')}
+              </SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
-              <Ionicons name="chevron-forward" size={22} color="#c7c7cc" />
-            </SettingAction>
-          </SettingRow>
-
-          <SettingRow activeOpacity={1}>
-            <SettingIconContainer color="#ff9500">
-              <MaterialCommunityIcons name="temperature-celsius" size={20} color="#fff" />
-            </SettingIconContainer>
-            <SettingTextContainer>
-              <SettingTitle>{t('settings.temperature_units')}</SettingTitle>
-              <SettingSubtitle>Esto afecta cómo se muestra la temperatura</SettingSubtitle>
-            </SettingTextContainer>
-            <SettingAction>
-              <UnitsSelector>
-                <UnitOption
-                  active={settings.units.temperature === 'C'}
-                  onPress={() => updateTemperatureUnit('C')}
+              <SegmentedSelector dark={isDark}>
+                <SegmentOption
+                  active={settings.theme === 'light'}
+                  dark={isDark}
+                  onPress={() => updateTheme('light')}
                 >
-                  <UnitText active={settings.units.temperature === 'C'}>°C</UnitText>
-                </UnitOption>
-                <UnitOption
-                  active={settings.units.temperature === 'F'}
-                  onPress={() => updateTemperatureUnit('F')}
+                  <SegmentText active={settings.theme === 'light'} dark={isDark}>
+                    {t('settings.light_mode_short')}
+                  </SegmentText>
+                </SegmentOption>
+                <SegmentOption
+                  active={settings.theme === 'dark'}
+                  dark={isDark}
+                  onPress={() => updateTheme('dark')}
                 >
-                  <UnitText active={settings.units.temperature === 'F'}>°F</UnitText>
-                </UnitOption>
-              </UnitsSelector>
+                  <SegmentText active={settings.theme === 'dark'} dark={isDark}>
+                    {t('settings.dark_mode_short')}
+                  </SegmentText>
+                </SegmentOption>
+              </SegmentedSelector>
             </SettingAction>
           </SettingRow>
         </Section>
 
-        {/* COMUNIDAD Y SOPORTE */}
         <Section>
-          <SectionTitle>{t('settings.community_section')}</SectionTitle>
+          <SectionTitle dark={isDark}>{t('settings.community_section')}</SectionTitle>
 
-          <SettingRow onPress={contactSupport}>
+          <SettingRow onPress={contactSupport} dark={isDark}>
             <SettingIconContainer color="#34c759">
-              <Ionicons name="send-outline" size={18} color="#fff" />
+              <Ionicons name="mail-outline" size={18} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.contact_support')}</SettingTitle>
-              <SettingSubtitle>{t('settings.contact_support_subtitle')}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.contact_support')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>{SUPPORT_EMAIL}</SettingSubtitle>
             </SettingTextContainer>
           </SettingRow>
 
-          <SettingRow onPress={proposeFeature}>
+          <SettingRow onPress={proposeFeature} dark={isDark}>
             <SettingIconContainer color="#ffcc00">
               <Ionicons name="bulb-outline" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.propose_feature')}</SettingTitle>
-              <SettingSubtitle>{t('settings.propose_feature_subtitle')}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.propose_feature')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.propose_feature_subtitle')}
+              </SettingSubtitle>
             </SettingTextContainer>
           </SettingRow>
         </Section>
 
-        {/* ACERCA DE */}
         <Section>
-          <SectionTitle>{t('settings.about_section')}</SectionTitle>
+          <SectionTitle dark={isDark}>{t('settings.about_section')}</SectionTitle>
 
-          <SettingRow
-            onPress={() =>
-              Linking.openURL('https://anima.app/terms')
-                .catch(() => Alert.alert(t('settings.error_alert'), t('settings.error_open_link')))
-            }
-          >
+          <SettingRow onPress={() => setTermsVisible(true)} dark={isDark}>
             <SettingIconContainer color="#a0aec0">
               <Ionicons name="document-text-outline" size={20} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.terms_conditions')}</SettingTitle>
-              <SettingSubtitle>Políticas y condiciones de {BRAND}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.terms_conditions')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>
+                {t('settings.terms_conditions_subtitle')}
+              </SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
-              <Ionicons name="open-outline" size={22} color="#c7c7cc" />
+              <Ionicons
+                name="chevron-forward"
+                size={22}
+                color={isDark ? '#94a3b8' : '#c7c7cc'}
+              />
             </SettingAction>
           </SettingRow>
 
-          <SettingRow activeOpacity={1}>
+          <SettingRow activeOpacity={1} dark={isDark}>
             <SettingIconContainer color="#333">
               <FontAwesome5 name="code-branch" size={16} color="#fff" />
             </SettingIconContainer>
             <SettingTextContainer>
-              <SettingTitle>{t('settings.app_version')}</SettingTitle>
-              <SettingSubtitle>{BRAND}</SettingSubtitle>
+              <SettingTitle dark={isDark}>{t('settings.app_version')}</SettingTitle>
+              <SettingSubtitle dark={isDark}>{BRAND}</SettingSubtitle>
             </SettingTextContainer>
             <SettingAction>
-              <VersionText>{APP_VERSION}</VersionText>
+              <VersionText dark={isDark}>{APP_VERSION}</VersionText>
             </SettingAction>
           </SettingRow>
         </Section>
 
-        <LogoutButton onPress={confirmarCerrarSesion}>
+        <LogoutButton onPress={confirmarCerrarSesion} dark={isDark}>
           <LogoutButtonText>{t('settings.logout_button')}</LogoutButtonText>
         </LogoutButton>
       </Scroll>
+
+      <Modal
+        visible={termsVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTermsVisible(false)}
+      >
+        <TermsModalOverlay>
+          <TermsModalCard dark={isDark}>
+            <TermsModalHeader dark={isDark}>
+              <TermsModalTitle dark={isDark}>
+                {t('settings.terms_conditions')}
+              </TermsModalTitle>
+
+              <BackButton onPress={() => setTermsVisible(false)}>
+                <Ionicons
+                  name="close"
+                  size={22}
+                  color={isDark ? '#f9fafb' : '#111827'}
+                />
+              </BackButton>
+            </TermsModalHeader>
+
+            <TermsModalContent>
+              <TermsText dark={isDark}>{termsText}</TermsText>
+            </TermsModalContent>
+
+            <TermsModalFooter dark={isDark}>
+              <TermsButton onPress={() => setTermsVisible(false)}>
+                <TermsButtonText>{t('settings.close')}</TermsButtonText>
+              </TermsButton>
+            </TermsModalFooter>
+          </TermsModalCard>
+        </TermsModalOverlay>
+      </Modal>
     </Container>
   );
 };

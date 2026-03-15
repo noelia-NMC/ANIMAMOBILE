@@ -10,8 +10,11 @@ import {
   Image,
 } from 'react-native';
 import { ref, onValue } from 'firebase/database';
-import { db } from '../../../config/firebaseConfig';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../../context/SettingsContext';
+
+import { db } from '../../../config/firebaseConfig';
 import {
   Container,
   RescatesList,
@@ -39,6 +42,10 @@ import {
 } from '../../../styles/RescatesStyles';
 
 const MisRescatesTab = ({ userProfile }) => {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+
   const [misRescates, setMisRescates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -53,29 +60,46 @@ const MisRescatesTab = ({ userProfile }) => {
 
   const getAnimalInitial = useCallback((descripcion = '') => {
     const desc = descripcion.toLowerCase();
-    if (desc.includes('perro') || desc.includes('cachorro')) return '🐕';
-    if (desc.includes('gato') || desc.includes('gatito')) return '🐱';
-    if (desc.includes('ave') || desc.includes('pájaro')) return '🐦';
+    if (
+      desc.includes('perro') ||
+      desc.includes('cachorro') ||
+      desc.includes('dog') ||
+      desc.includes('puppy')
+    ) return '🐕';
+    if (
+      desc.includes('gato') ||
+      desc.includes('gatito') ||
+      desc.includes('cat') ||
+      desc.includes('kitten')
+    ) return '🐱';
+    if (
+      desc.includes('ave') ||
+      desc.includes('pájaro') ||
+      desc.includes('pajaro') ||
+      desc.includes('bird')
+    ) return '🐦';
     return '🐾';
   }, []);
 
   const getTimeAgo = useCallback((fecha) => {
-    if (!fecha) return 'Fecha no disponible';
+    if (!fecha) return t('rescues.common.date_not_available');
     const then = new Date(fecha);
-    if (Number.isNaN(then.getTime())) return 'Fecha no válida';
+    if (Number.isNaN(then.getTime())) return t('rescues.common.invalid_date');
 
     const diffInMinutes = Math.floor((Date.now() - then.getTime()) / (1000 * 60));
 
-    if (diffInMinutes < 1) return 'Hace un momento';
-    if (diffInMinutes < 60) return `Hace ${diffInMinutes} min`;
-    if (diffInMinutes < 1440) return `Hace ${Math.floor(diffInMinutes / 60)} h`;
+    if (diffInMinutes < 1) return t('rescues.common.just_now');
+    if (diffInMinutes < 60) return t('rescues.common.minutes_ago', { count: diffInMinutes });
+    if (diffInMinutes < 1440) {
+      return t('rescues.common.hours_ago', { count: Math.floor(diffInMinutes / 60) });
+    }
 
     const diffInDays = Math.floor(diffInMinutes / 1440);
-    if (diffInDays === 1) return 'Hace 1 día';
-    if (diffInDays < 7) return `Hace ${diffInDays} días`;
+    if (diffInDays === 1) return t('rescues.common.one_day_ago');
+    if (diffInDays < 7) return t('rescues.common.days_ago', { count: diffInDays });
 
-    return `Hace ${Math.floor(diffInDays / 7)} semanas`;
-  }, []);
+    return t('rescues.common.weeks_ago', { count: Math.floor(diffInDays / 7) });
+  }, [t]);
 
   const calcularDuracionRescate = useCallback((rescate) => {
     if (!rescate?.fechaFinalizacion) return null;
@@ -167,7 +191,7 @@ const MisRescatesTab = ({ userProfile }) => {
     );
 
     return () => unsubscribe();
-  }, [userProfile, calcularDuracionRescate]);
+  }, [userProfile]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -188,17 +212,19 @@ const MisRescatesTab = ({ userProfile }) => {
       const duracion = calcularDuracionRescate(rescate);
 
       const mensaje = `${
-        rescate.tipoParticipacion === 'rescatista' ? '🚀 YO AYUDÉ EN UN RESCATE' : '📝 YO REPORTÉ UN RESCATE'
-      } EN ANIMA
+        rescate.tipoParticipacion === 'rescatista'
+          ? t('rescues.mine.share_helper_title')
+          : t('rescues.mine.share_reporter_title')
+      }
 
 ${rescate.descripcion}
-${duracion ? `⏱️ ${duracion.texto}` : ''}
+${duracion ? `⏱️ ${t('rescues.mine.duration')}: ${duracion.texto}` : ''}
 ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
 
-🐾 Cada acción ayuda`;
+🐾 ${t('rescues.mine.share_footer')}`;
 
       await Share.share({
-        title: 'Mi rescate',
+        title: t('rescues.mine.share_modal_title'),
         message: mensaje,
       });
     } catch (error) {
@@ -208,10 +234,10 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
 
   if (loading) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, color: '#4b5563', fontWeight: '500' }}>
-            Cargando mis rescates...
+          <Text style={{ fontSize: 16, color: isDark ? '#cbd5e1' : '#4b5563', fontWeight: '500' }}>
+            {t('rescues.mine.loading')}
           </Text>
         </View>
       </Container>
@@ -220,12 +246,12 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
 
   if (!userProfile?.id) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <EmptyState>
           <EmptyIcon>🔐</EmptyIcon>
-          <EmptyTitle>Inicia sesión</EmptyTitle>
-          <EmptySubtitle>
-            Para ver tu historial de rescates necesitas entrar con tu cuenta.
+          <EmptyTitle dark={isDark}>{t('rescues.mine.login_title')}</EmptyTitle>
+          <EmptySubtitle dark={isDark}>
+            {t('rescues.mine.login_message')}
           </EmptySubtitle>
         </EmptyState>
       </Container>
@@ -233,24 +259,24 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
   }
 
   return (
-    <Container>
+    <Container dark={isDark}>
       {misRescates.length > 0 ? (
-        <StatsContainer>
+        <StatsContainer dark={isDark}>
           <StatItem>
             <StatNumber>{estadisticas.total}</StatNumber>
-            <StatLabel>Total</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.mine.stats.total')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.ayudados}</StatNumber>
-            <StatLabel>Ayudé</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.mine.stats.helped')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.reportados}</StatNumber>
-            <StatLabel>Reporté</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.mine.stats.reported')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.finalizados}</StatNumber>
-            <StatLabel>Finalizados</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.mine.stats.finished')}</StatLabel>
           </StatItem>
         </StatsContainer>
       ) : null}
@@ -267,143 +293,132 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
           }
         >
           {misRescates.length > 0 ? (
-            misRescates.map((rescate, index) => (
-              <RescateCard key={rescate.id} onPress={() => abrirModalDetalles(rescate)}>
-                <CardHeader>
-                  <AnimalAvatar small>
-                    <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
-                  </AnimalAvatar>
+            misRescates.map((rescate, index) => {
+              const duracion = calcularDuracionRescate(rescate);
 
-                  <CardContent>
-                    <CardTitle>
-                      {rescate.tipoParticipacion === 'rescatista' ? '🚀' : '📝'} #{index + 1}
-                    </CardTitle>
+              return (
+                <RescateCard key={rescate.id} onPress={() => abrirModalDetalles(rescate)} dark={isDark}>
+                  <CardHeader>
+                    <AnimalAvatar small dark={isDark}>
+                      <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
+                    </AnimalAvatar>
 
-                    <StatusChip estado={rescate.estado} small>
-                      <StatusText small>
-                        {rescate.estado === 'finalizado'
-                          ? 'Completado'
-                          : rescate.estado === 'en_proceso'
-                          ? 'En proceso'
-                          : rescate.estado === 'pendiente'
-                          ? 'Pendiente'
-                          : rescate.estado}
-                      </StatusText>
-                    </StatusChip>
-                  </CardContent>
-                </CardHeader>
+                    <CardContent>
+                      <CardTitle dark={isDark}>
+                        {rescate.tipoParticipacion === 'rescatista' ? '🚀' : '📝'} #{index + 1}
+                      </CardTitle>
 
-                <CardDescription>
-                  {rescate.descripcion?.length > 100
-                    ? `${rescate.descripcion.substring(0, 100)}...`
-                    : rescate.descripcion}
-                </CardDescription>
+                      <StatusChip estado={rescate.estado} small>
+                        <StatusText small>
+                          {rescate.estado === 'finalizado'
+                            ? t('rescues.mine.status_completed')
+                            : rescate.estado === 'en_proceso'
+                            ? t('rescues.mine.status_in_progress')
+                            : rescate.estado === 'pendiente'
+                            ? t('rescues.mine.status_pending')
+                            : rescate.estado}
+                        </StatusText>
+                      </StatusChip>
+                    </CardContent>
+                  </CardHeader>
 
-                <InfoRow>
-                  <InfoIcon>{rescate.tipoParticipacion === 'rescatista' ? '🚀' : '📝'}</InfoIcon>
-                  <InfoText>
-                    {rescate.tipoParticipacion === 'rescatista'
-                      ? 'Yo ayudé en este rescate'
-                      : 'Yo reporté este caso'}
-                  </InfoText>
-                </InfoRow>
+                  <CardDescription dark={isDark}>
+                    {rescate.descripcion?.length > 100
+                      ? `${rescate.descripcion.substring(0, 100)}...`
+                      : rescate.descripcion}
+                  </CardDescription>
 
-                <InfoRow>
-                  <InfoIcon>🕒</InfoIcon>
-                  <InfoText>
-                    {getTimeAgo(
-                      rescate.fechaFinalizacion ||
-                        rescate.fechaAsignacion ||
-                        rescate.fecha
-                    )}
-                  </InfoText>
-                </InfoRow>
-
-                {calcularDuracionRescate(rescate) ? (
                   <InfoRow>
-                    <InfoIcon>⏱️</InfoIcon>
-                    <InfoText>
-                      <DurationText>
-                        Duración: {calcularDuracionRescate(rescate).texto}
-                      </DurationText>
+                    <InfoIcon>{rescate.tipoParticipacion === 'rescatista' ? '🚀' : '📝'}</InfoIcon>
+                    <InfoText dark={isDark}>
+                      {rescate.tipoParticipacion === 'rescatista'
+                        ? t('rescues.mine.i_helped')
+                        : t('rescues.mine.i_reported')}
                     </InfoText>
                   </InfoRow>
-                ) : null}
 
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginTop: 12,
-                    paddingTop: 12,
-                    borderTopWidth: 1,
-                    borderTopColor: '#f3f4f6',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    {rescate.fotoProgreso ? (
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 4,
-                          borderRadius: 12,
-                          marginRight: 8,
-                        }}
-                      >
-                        <Text style={{ color: 'black', fontSize: 10, fontWeight: '600' }}>
-                          📷 Foto
-                        </Text>
-                      </View>
-                    ) : null}
+                  <InfoRow>
+                    <InfoIcon>🕒</InfoIcon>
+                    <InfoText dark={isDark}>
+                      {getTimeAgo(
+                        rescate.fechaFinalizacion || rescate.fechaAsignacion || rescate.fecha
+                      )}
+                    </InfoText>
+                  </InfoRow>
 
-                    {rescate.comentarioFinal ? (
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 4,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: 'black', fontSize: 10, fontWeight: '600' }}>
-                          💬 Comentario
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  {duracion ? (
+                    <InfoRow>
+                      <InfoIcon>⏱️</InfoIcon>
+                      <InfoText dark={isDark}>
+                        <DurationText>
+                          {t('rescues.mine.duration')}: {duracion.texto}
+                        </DurationText>
+                      </InfoText>
+                    </InfoRow>
+                  ) : null}
 
-                  <TouchableOpacity
+                  <View
                     style={{
-                      backgroundColor: '#42a8a1',
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 8,
                       flexDirection: 'row',
+                      justifyContent: 'space-between',
                       alignItems: 'center',
+                      marginTop: 12,
+                      paddingTop: 12,
+                      borderTopWidth: 1,
+                      borderTopColor: isDark ? '#334155' : '#f3f4f6',
                     }}
-                    onPress={() => abrirModalDetalles(rescate)}
                   >
-                    <Ionicons name="eye-outline" size={14} color="white" />
-                    <Text
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {rescate.fotoProgreso ? (
+                        <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, marginRight: 8 }}>
+                          <Text style={{ color: isDark ? '#e5e7eb' : 'black', fontSize: 10, fontWeight: '600' }}>
+                            📷 {t('rescues.mine.photo_tag')}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {rescate.comentarioFinal ? (
+                        <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
+                          <Text style={{ color: isDark ? '#e5e7eb' : 'black', fontSize: 10, fontWeight: '600' }}>
+                            💬 {t('rescues.mine.comment_tag')}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <TouchableOpacity
                       style={{
-                        color: 'white',
-                        fontSize: 12,
-                        fontWeight: '600',
-                        marginLeft: 4,
+                        backgroundColor: '#42a8a1',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
                       }}
+                      onPress={() => abrirModalDetalles(rescate)}
                     >
-                      Ver
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </RescateCard>
-            ))
+                      <Ionicons name="eye-outline" size={14} color="white" />
+                      <Text
+                        style={{
+                          color: 'white',
+                          fontSize: 12,
+                          fontWeight: '600',
+                          marginLeft: 4,
+                        }}
+                      >
+                        {t('rescues.mine.view_button')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </RescateCard>
+              );
+            })
           ) : (
             <EmptyState>
               <EmptyIcon>📋</EmptyIcon>
-              <EmptyTitle>No tienes rescates todavía</EmptyTitle>
-              <EmptySubtitle>
-                Cuando reportes o ayudes en rescates, aparecerán aquí.
+              <EmptyTitle dark={isDark}>{t('rescues.mine.empty_title')}</EmptyTitle>
+              <EmptySubtitle dark={isDark}>
+                {t('rescues.mine.empty_subtitle')}
               </EmptySubtitle>
             </EmptyState>
           )}
@@ -422,7 +437,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
         >
           <View
             style={{
-              backgroundColor: 'white',
+              backgroundColor: isDark ? '#111827' : 'white',
               borderRadius: 20,
               padding: 24,
               width: '100%',
@@ -438,21 +453,21 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 marginBottom: 20,
                 paddingBottom: 16,
                 borderBottomWidth: 1,
-                borderBottomColor: '#f3f4f6',
+                borderBottomColor: isDark ? '#334155' : '#f3f4f6',
               }}
             >
               <Text
                 style={{
                   fontSize: 18,
                   fontWeight: 'bold',
-                  color: '#1f2937',
+                  color: isDark ? '#f9fafb' : '#1f2937',
                   flex: 1,
                 }}
               >
-                Mi rescate
+                {t('rescues.mine.modal_title')}
               </Text>
               <TouchableOpacity onPress={cerrarModal}>
-                <Ionicons name="close" size={24} color="#666" />
+                <Ionicons name="close" size={24} color={isDark ? '#cbd5e1' : '#666'} />
               </TouchableOpacity>
             </View>
 
@@ -463,18 +478,18 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                     style={{
                       fontSize: 16,
                       fontWeight: '600',
-                      color: '#1f2937',
+                      color: isDark ? '#f9fafb' : '#1f2937',
                       marginBottom: 8,
                     }}
                   >
-                    Descripción
+                    {t('rescues.mine.description')}
                   </Text>
                   <Text
                     style={{
                       fontSize: 14,
-                      color: '#4b5563',
+                      color: isDark ? '#cbd5e1' : '#4b5563',
                       lineHeight: 20,
-                      backgroundColor: '#f8fafc',
+                      backgroundColor: isDark ? '#0f172a' : '#f8fafc',
                       padding: 12,
                       borderRadius: 8,
                     }}
@@ -488,33 +503,39 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                     style={{
                       fontSize: 16,
                       fontWeight: '600',
-                      color: '#1f2937',
+                      color: isDark ? '#f9fafb' : '#1f2937',
                       marginBottom: 12,
                     }}
                   >
-                    Participación
+                    {t('rescues.mine.participation')}
                   </Text>
 
-                  <View style={{ backgroundColor: '#f8fafc', padding: 12, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
+                  <View
+                    style={{
+                      backgroundColor: isDark ? '#0f172a' : '#f8fafc',
+                      padding: 12,
+                      borderRadius: 8,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
                       {rescateSeleccionado.tipoParticipacion === 'rescatista'
-                        ? '🚀 Yo ayudé en este rescate'
-                        : '📝 Yo reporté este rescate'}
+                        ? t('rescues.mine.i_helped')
+                        : t('rescues.mine.i_reported')}
                     </Text>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                      Estado: {rescateSeleccionado.estado}
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                      {t('rescues.mine.state')}: {rescateSeleccionado.estado}
                     </Text>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                      Reportado por: {rescateSeleccionado.creador || 'Usuario anónimo'}
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                      {t('rescues.mine.reported_by')}: {rescateSeleccionado.creador || t('rescues.mine.anonymous')}
                     </Text>
                     {rescateSeleccionado.ayudante ? (
-                      <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                        Rescatista: {rescateSeleccionado.ayudante}
+                      <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                        {t('rescues.mine.rescuer')}: {rescateSeleccionado.ayudante}
                       </Text>
                     ) : null}
                     {calcularDuracionRescate(rescateSeleccionado) ? (
                       <Text style={{ fontSize: 13, color: '#42a8a1', fontWeight: '600' }}>
-                        ⏱️ Duración: {calcularDuracionRescate(rescateSeleccionado).texto}
+                        ⏱️ {t('rescues.mine.duration')}: {calcularDuracionRescate(rescateSeleccionado).texto}
                       </Text>
                     ) : null}
                   </View>
@@ -526,11 +547,11 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       style={{
                         fontSize: 16,
                         fontWeight: '600',
-                        color: '#1f2937',
+                        color: isDark ? '#f9fafb' : '#1f2937',
                         marginBottom: 8,
                       }}
                     >
-                      Foto
+                      {t('rescues.mine.photo')}
                     </Text>
                     <Image
                       source={{ uri: rescateSeleccionado.fotoProgreso }}
@@ -538,7 +559,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                         width: '100%',
                         height: 200,
                         borderRadius: 12,
-                        backgroundColor: '#f3f4f6',
+                        backgroundColor: isDark ? '#1f2937' : '#f3f4f6',
                       }}
                       resizeMode="cover"
                     />
@@ -551,15 +572,15 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       style={{
                         fontSize: 16,
                         fontWeight: '600',
-                        color: '#1f2937',
+                        color: isDark ? '#f9fafb' : '#1f2937',
                         marginBottom: 8,
                       }}
                     >
-                      Comentario final
+                      {t('rescues.mine.final_comment')}
                     </Text>
                     <View
                       style={{
-                        backgroundColor: '#f0f9ff',
+                        backgroundColor: isDark ? '#082f49' : '#f0f9ff',
                         padding: 12,
                         borderRadius: 8,
                         borderLeftWidth: 4,
@@ -569,7 +590,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       <Text
                         style={{
                           fontSize: 14,
-                          color: '#1f2937',
+                          color: isDark ? '#e0f2fe' : '#1f2937',
                           fontStyle: 'italic',
                           lineHeight: 20,
                         }}
@@ -588,7 +609,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 gap: 12,
                 paddingTop: 16,
                 borderTopWidth: 1,
-                borderTopColor: '#f3f4f6',
+                borderTopColor: isDark ? '#334155' : '#f3f4f6',
               }}
             >
               <TouchableOpacity
@@ -609,14 +630,14 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
               >
                 <Ionicons name="share-outline" size={16} color="white" />
                 <Text style={{ color: 'white', fontWeight: 'bold', marginLeft: 6 }}>
-                  Compartir
+                  {t('rescues.mine.share_button')}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={{
                   flex: 1,
-                  backgroundColor: '#f1f5f9',
+                  backgroundColor: isDark ? '#1f2937' : '#f1f5f9',
                   paddingVertical: 12,
                   paddingHorizontal: 16,
                   borderRadius: 10,
@@ -625,7 +646,9 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 }}
                 onPress={cerrarModal}
               >
-                <Text style={{ color: '#64748b', fontWeight: 'bold' }}>Cerrar</Text>
+                <Text style={{ color: isDark ? '#e5e7eb' : '#64748b', fontWeight: 'bold' }}>
+                  {t('common.close')}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

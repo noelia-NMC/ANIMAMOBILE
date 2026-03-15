@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons, Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { updateMiPerfilUsuario } from '../../services/userService';
 
 import {
@@ -20,12 +21,16 @@ import {
   ButtonText,
   Label,
 } from '../../styles/ProfileStyles';
+import { useSettings } from '../../context/SettingsContext';
 
-const EXTRA_BOTTOM_SPACE = 24;  // espacio extra arriba del teclado
-const TOP_SPACE = 18;           // espacio entre header y formulario
+const EXTRA_BOTTOM_SPACE = 24;
+const TOP_SPACE = 18;
 
 const EditUserProfileScreen = ({ route, navigation }) => {
   const { usuario } = route.params;
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings?.theme === 'dark';
 
   const [formData, setFormData] = useState({
     nombre: usuario.nombre || '',
@@ -35,11 +40,8 @@ const EditUserProfileScreen = ({ route, navigation }) => {
   });
 
   const [loading, setLoading] = useState(false);
-
-  // ✅ altura real del teclado
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  // refs por si luego quieres “auto scroll a input”
   const scrollRef = useRef(null);
 
   useEffect(() => {
@@ -65,17 +67,20 @@ const EditUserProfileScreen = ({ route, navigation }) => {
 
   const handleSave = async () => {
     if (!formData.email) {
-      Alert.alert('Error', 'El correo electrónico es obligatorio.');
+      Alert.alert(t('common.error'), t('editarUsuario.alerts.emailRequired'));
       return;
     }
 
     setLoading(true);
     try {
       const response = await updateMiPerfilUsuario(formData);
-      Alert.alert('Éxito', response.message || 'Tu perfil ha sido actualizado.');
+      Alert.alert(
+        t('common.success'),
+        response.message || t('editarUsuario.alerts.updatedProfile')
+      );
       navigation.navigate('Profile', { updatedUser: response.user });
     } catch (error) {
-      Alert.alert('Error', error.message || 'No se pudo actualizar tu perfil.');
+      Alert.alert(t('common.error'), error.message || t('editarUsuario.alerts.updateError'));
     } finally {
       setLoading(false);
     }
@@ -84,69 +89,70 @@ const EditUserProfileScreen = ({ route, navigation }) => {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      // ✅ en iOS padding suele funcionar mejor
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      // ✅ no lo dejes enorme: aquí solo compensa el header del stack
       keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <View style={{ flex: 1 }}>
           <ScreenContainer
             ref={scrollRef}
+            $isDark={isDark}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            // ✅ iOS: ayuda con safe area / header
             contentInsetAdjustmentBehavior="automatic"
-            // ✅ iOS 16+ (si existe) ajusta insets con teclado automáticamente
             automaticallyAdjustKeyboardInsets={true}
             contentContainerStyle={{
-              paddingTop: TOP_SPACE, // ✅ espacio bajo el header
-              paddingBottom: keyboardHeight + EXTRA_BOTTOM_SPACE, // ✅ evita que teclado tape el botón
+              paddingTop: TOP_SPACE,
+              paddingBottom: keyboardHeight + EXTRA_BOTTOM_SPACE,
             }}
           >
             <FormContainer>
-              <Label>Nombre</Label>
-              <InputContainer>
-                <Ionicons name="person-outline" size={22} color="#718096" />
+              <Label $isDark={isDark}>{t('editarUsuario.name')}</Label>
+              <InputContainer $isDark={isDark}>
+                <Ionicons name="person-outline" size={22} color={isDark ? '#94a3b8' : '#718096'} />
                 <Input
+                  $isDark={isDark}
                   value={formData.nombre}
                   onChangeText={(val) => handleChange('nombre', val)}
-                  placeholder="Tu nombre"
+                  placeholder={t('editarUsuario.namePlaceholder')}
                   returnKeyType="next"
                 />
               </InputContainer>
 
-              <Label>Apellido</Label>
-              <InputContainer>
-                <Ionicons name="person-outline" size={22} color="#718096" />
+              <Label $isDark={isDark}>{t('editarUsuario.lastName')}</Label>
+              <InputContainer $isDark={isDark}>
+                <Ionicons name="person-outline" size={22} color={isDark ? '#94a3b8' : '#718096'} />
                 <Input
+                  $isDark={isDark}
                   value={formData.apellido}
                   onChangeText={(val) => handleChange('apellido', val)}
-                  placeholder="Tu apellido"
+                  placeholder={t('editarUsuario.lastNamePlaceholder')}
                   returnKeyType="next"
                 />
               </InputContainer>
 
-              <Label>Email</Label>
-              <InputContainer>
-                <Ionicons name="mail-outline" size={22} color="#718096" />
+              <Label $isDark={isDark}>{t('editarUsuario.email')}</Label>
+              <InputContainer $isDark={isDark}>
+                <Ionicons name="mail-outline" size={22} color={isDark ? '#94a3b8' : '#718096'} />
                 <Input
+                  $isDark={isDark}
                   value={formData.email}
                   onChangeText={(val) => handleChange('email', val)}
-                  placeholder="Email"
+                  placeholder={t('editarUsuario.emailPlaceholder')}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   returnKeyType="next"
                 />
               </InputContainer>
 
-              <Label>Teléfono</Label>
-              <InputContainer>
-                <Ionicons name="call-outline" size={22} color="#718096" />
+              <Label $isDark={isDark}>{t('editarUsuario.phone')}</Label>
+              <InputContainer $isDark={isDark}>
+                <Ionicons name="call-outline" size={22} color={isDark ? '#94a3b8' : '#718096'} />
                 <Input
+                  $isDark={isDark}
                   value={formData.telefono}
                   onChangeText={(val) => handleChange('telefono', val)}
-                  placeholder="Teléfono"
+                  placeholder={t('editarUsuario.phonePlaceholder')}
                   keyboardType="phone-pad"
                   returnKeyType="done"
                   onSubmitEditing={Keyboard.dismiss}
@@ -158,7 +164,7 @@ const EditUserProfileScreen = ({ route, navigation }) => {
               ) : (
                 <StyledButton onPress={handleSave} activeOpacity={0.9} style={{ marginTop: 18 }}>
                   <Feather name="save" size={20} color="#fff" />
-                  <ButtonText>Guardar Cambios</ButtonText>
+                  <ButtonText>{t('editarUsuario.saveChanges')}</ButtonText>
                 </StyledButton>
               )}
             </FormContainer>

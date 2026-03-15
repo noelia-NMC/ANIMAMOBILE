@@ -19,8 +19,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMiPerfilUsuario } from '../services/userService';
 import { getMisPerfiles } from '../services/perfilMascotaService';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../context/SettingsContext';
 
-// Pantallas
 import HomeScreen from '../screens/home/HomeScreen';
 import YoRescatoScreen from '../screens/rescue/YoRescatoScreen';
 import RescatesActivosScreen from '../screens/rescue/RescatesMainScreen';
@@ -30,21 +31,23 @@ import ClinicasMapScreen from '../screens/maps/ClinicasMapScreen';
 
 const Drawer = createDrawerNavigator();
 
-const colors = {
+const getColors = (isDark) => ({
   primary: '#42a8a1',
   primaryDark: '#239089',
-  background: '#1c4a45',
+  background: isDark ? '#0f172a' : '#1c4a45',
   white: '#ffffff',
-  inactive: 'rgba(255, 255, 255, 0.65)',
+  text: '#ffffff',
+  inactive: isDark ? '#cbd5e1' : 'rgba(255, 255, 255, 0.72)',
   active: '#ffffff',
-  activeBackground: 'rgba(255, 255, 255, 0.1)',
-  separator: 'rgba(255, 255, 255, 0.15)',
+  activeBackground: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.1)',
+  separator: isDark ? 'rgba(148, 163, 184, 0.22)' : 'rgba(255, 255, 255, 0.15)',
   orb1: '#8ae0db',
   orb2: '#5dc1b9',
-};
+});
 
-const DrawerProfileHeader = () => {
+const DrawerProfileHeader = ({ colors }) => {
   const { user, isGuest, authMode } = useAuth();
+  const { t } = useTranslation();
 
   const [usuario, setUsuario] = useState(null);
   const [mascota, setMascota] = useState(null);
@@ -56,16 +59,14 @@ const DrawerProfileHeader = () => {
 
       const fetchData = async () => {
         try {
-          // ✅ modo invitado: nunca consulta backend
           if (isGuest) {
             if (!isMounted) return;
-            setUsuario({ nombre: user?.nombre || 'Invitado' });
+            setUsuario({ nombre: user?.nombre || t('drawer.guest') });
             setMascota(null);
             setLoading(false);
             return;
           }
 
-          // ✅ si ya no hay sesión real, no consultar backend
           const storedToken = await AsyncStorage.getItem('userToken');
           const storedAuthMode = await AsyncStorage.getItem('authMode');
 
@@ -103,8 +104,10 @@ const DrawerProfileHeader = () => {
       return () => {
         isMounted = false;
       };
-    }, [isGuest, user?.nombre, authMode])
+    }, [isGuest, user?.nombre, authMode, t])
   );
+
+  const styles = createStyles(colors);
 
   return (
     <View style={styles.headerContainer}>
@@ -128,18 +131,18 @@ const DrawerProfileHeader = () => {
         <View style={styles.headerTextContainer}>
           <Text numberOfLines={1} style={styles.headerPetName}>
             {loading
-              ? 'Cargando...'
+              ? t('drawer.loading')
               : isGuest
-              ? 'Modo rescate'
-              : mascota?.nombre || 'Mi Mascota'}
+              ? t('drawer.rescue_mode')
+              : mascota?.nombre || t('drawer.my_pet')}
           </Text>
 
           <Text numberOfLines={1} style={styles.headerUserName}>
             {loading
               ? ' '
               : isGuest
-              ? `${user?.nombre || 'Invitado'}`
-              : `Prop: ${usuario?.nombre || 'Tú'}`}
+              ? `${user?.nombre || t('drawer.guest')}`
+              : `${t('drawer.owner_prefix')} ${usuario?.nombre || t('drawer.you')}`}
           </Text>
         </View>
       </View>
@@ -150,6 +153,10 @@ const DrawerProfileHeader = () => {
 
 const CustomDrawerContent = (props) => {
   const { logout, isGuest } = useAuth();
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const colors = getColors(settings.theme === 'dark');
+  const styles = createStyles(colors);
 
   const handleLogout = async () => {
     try {
@@ -168,13 +175,11 @@ const CustomDrawerContent = (props) => {
 
   const confirmLogout = () => {
     Alert.alert(
-      isGuest ? 'Salir del modo rescate' : 'Cerrar sesión',
-      isGuest
-        ? '¿Estás seguro de que quieres salir del modo rescate?'
-        : '¿Estás seguro de que quieres salir?',
+      isGuest ? t('drawer.logout_guest_title') : t('drawer.logout_title'),
+      isGuest ? t('drawer.logout_guest_message') : t('drawer.logout_message'),
       [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Sí, salir', onPress: handleLogout, style: 'destructive' },
+        { text: t('drawer.cancel'), style: 'cancel' },
+        { text: t('drawer.yes_exit'), onPress: handleLogout, style: 'destructive' },
       ]
     );
   };
@@ -185,7 +190,7 @@ const CustomDrawerContent = (props) => {
       <View style={[styles.lightOrb, styles.orb2]} />
 
       <DrawerContentScrollView {...props} contentContainerStyle={{ paddingTop: 0 }}>
-        <DrawerProfileHeader />
+        <DrawerProfileHeader colors={colors} />
         <View style={styles.drawerItemsContainer}>
           <DrawerItemList {...props} />
         </View>
@@ -195,7 +200,7 @@ const CustomDrawerContent = (props) => {
         <TouchableOpacity style={styles.logoutButton} onPress={confirmLogout}>
           <Ionicons name="log-out-outline" color={colors.inactive} size={22} />
           <Text style={styles.logoutLabel}>
-            {isGuest ? 'Salir del modo rescate' : 'Cerrar Sesión'}
+            {isGuest ? t('drawer.logout_guest') : t('drawer.logout')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -214,6 +219,11 @@ const screenIcons = {
 
 const MainDrawer = () => {
   const { isGuest } = useAuth();
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+  const colors = getColors(isDark);
+  const styles = createStyles(colors);
 
   return (
     <Drawer.Navigator
@@ -241,73 +251,97 @@ const MainDrawer = () => {
         },
       })}
     >
-      <Drawer.Screen name="Inicio" component={HomeScreen} />
-      <Drawer.Screen name="Yo Rescato" component={YoRescatoScreen} />
-      <Drawer.Screen name="Ver Rescates" component={RescatesActivosScreen} />
-
-      {!isGuest && <Drawer.Screen name="Comunidad" component={ComunidadScreen} />}
-      {!isGuest && <Drawer.Screen name="Teleconsulta" component={TeleconsultaScreen} />}
-      {!isGuest && <Drawer.Screen name="Clínicas Maps" component={ClinicasMapScreen} />}
+      <Drawer.Screen
+        name="Inicio"
+        component={HomeScreen}
+        options={{ drawerLabel: t('drawer.home') }}
+      />
+      <Drawer.Screen
+        name="Yo Rescato"
+        component={YoRescatoScreen}
+        options={{ drawerLabel: t('drawer.rescue') }}
+      />
+      <Drawer.Screen
+        name="Ver Rescates"
+        component={RescatesActivosScreen}
+        options={{ drawerLabel: t('drawer.rescues') }}
+      />
+      {!isGuest && (
+        <Drawer.Screen
+          name="Teleconsulta"
+          component={TeleconsultaScreen}
+          options={{ drawerLabel: t('drawer.teleconsult') }}
+        />
+      )}
+      {!isGuest && (
+        <Drawer.Screen
+          name="Clínicas Maps"
+          component={ClinicasMapScreen}
+          options={{ drawerLabel: t('drawer.clinics') }}
+        />
+      )}
     </Drawer.Navigator>
   );
 };
 
-const styles = StyleSheet.create({
-  drawerContainer: { flex: 1, backgroundColor: colors.background, overflow: 'hidden' },
-  lightOrb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
-  orb1: { top: -150, left: -200, backgroundColor: colors.orb1, opacity: 0.15 },
-  orb2: { bottom: -100, right: -250, backgroundColor: colors.orb2, opacity: 0.2 },
-  drawer: { backgroundColor: 'transparent', width: 285, borderRightWidth: 0 },
+const createStyles = (colors) =>
+  StyleSheet.create({
+    drawerContainer: { flex: 1, backgroundColor: colors.background, overflow: 'hidden' },
+    lightOrb: { position: 'absolute', width: 400, height: 400, borderRadius: 200 },
+    orb1: { top: -150, left: -200, backgroundColor: colors.orb1, opacity: 0.12 },
+    orb2: { bottom: -100, right: -250, backgroundColor: colors.orb2, opacity: 0.14 },
+    drawer: { backgroundColor: 'transparent', width: 285, borderRightWidth: 0 },
 
-  headerContainer: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
-  headerContent: { flexDirection: 'row', alignItems: 'center', gap: 15 },
-  avatarContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.activeBackground,
-    padding: 3,
-  },
-  headerAvatar: { width: '100%', height: '100%', borderRadius: 31 },
-  headerTextContainer: { flex: 1 },
-  headerPetName: { fontSize: 18, fontWeight: 'bold', color: colors.white, marginBottom: 4 },
-  headerUserName: { fontSize: 14, color: colors.inactive },
-  headerSeparator: { height: 1, backgroundColor: colors.separator, marginTop: 25 },
+    headerContainer: { paddingTop: 60, paddingBottom: 20, paddingHorizontal: 20 },
+    headerContent: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+    avatarContainer: {
+      width: 68,
+      height: 68,
+      borderRadius: 34,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.activeBackground,
+      padding: 3,
+    },
+    headerAvatar: { width: '100%', height: '100%', borderRadius: 31 },
+    headerTextContainer: { flex: 1 },
+    headerPetName: { fontSize: 18, fontWeight: 'bold', color: colors.text, marginBottom: 4 },
+    headerUserName: { fontSize: 14, color: colors.inactive },
+    headerSeparator: { height: 1, backgroundColor: colors.separator, marginTop: 25 },
 
-  drawerItemsContainer: { paddingTop: 10 },
-  drawerItem: { marginVertical: 6, marginHorizontal: 12, borderRadius: 16, paddingHorizontal: 4 },
-  iconContainer: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 5,
-    marginRight: 10,
-  },
-  iconContainerActive: { backgroundColor: colors.white },
-  drawerLabel: { fontSize: 16, fontWeight: '500' },
+    drawerItemsContainer: { paddingTop: 10 },
+    drawerItem: { marginVertical: 6, marginHorizontal: 12, borderRadius: 16, paddingHorizontal: 4 },
+    iconContainer: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: 5,
+      marginRight: 10,
+    },
+    iconContainerActive: { backgroundColor: colors.white },
+    drawerLabel: { fontSize: 16, fontWeight: '500' },
 
-  footer: {
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    paddingBottom: 40,
-    borderTopWidth: 1,
-    borderTopColor: colors.separator,
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 15,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.separator,
-  },
-  logoutLabel: { color: colors.inactive, fontWeight: '600', fontSize: 15 },
-});
+    footer: {
+      paddingHorizontal: 20,
+      paddingVertical: 15,
+      paddingBottom: 40,
+      borderTopWidth: 1,
+      borderTopColor: colors.separator,
+    },
+    logoutButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 15,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.separator,
+      backgroundColor: colors.activeBackground,
+    },
+    logoutLabel: { color: colors.inactive, fontWeight: '600', fontSize: 15 },
+  });
 
 export default MainDrawer;

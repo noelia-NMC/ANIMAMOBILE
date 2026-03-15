@@ -1,10 +1,9 @@
-// src/screens/EventosScreen.jsx
-
 import React, { useState, useEffect, useCallback, Fragment } from 'react';
 import { Alert, Modal, ActivityIndicator, Text } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
+import { useTranslation } from 'react-i18next';
 
 import { getEventos, createEvento, deleteEvento } from '../../services/eventosService';
 import { getMisPerfiles } from '../../services/perfilMascotaService';
@@ -15,7 +14,7 @@ import {
   Container, ModalOverlay, ModalContent, ModalTitle, Label, Input, NotasInput,
   PickerContainer, HoraSelector, HoraText, BtnContainer, CancelarBtn, CancelarText,
   GuardarBtn, GuardarText, EventosContainer, EventoItem, EventoHeader, EventoTitle,
-  EliminarBtn, EliminarText, EventoNotas, ModalScrollContainer, calendarTheme,
+  EliminarBtn, EliminarText, EventoNotas, ModalScrollContainer, getCalendarTheme,
   EmptyContainer, EmptyText, EmptyIcon, TipoBadge, TipoText, AppointmentsHeader,
   AppointmentsTitle, AddButton, AddButtonText, EventoMascota,
   colors, ReminderContainer, ReminderLabel,
@@ -24,13 +23,20 @@ import {
 
 // Configuración de localización
 LocaleConfig.locales['es'] = {
-  monthNames: ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'],
-  monthNamesShort: ['Ene.','Feb.','Mar.','Abr.','May.','Jun.','Jul.','Ago.','Sep.','Oct.','Nov.','Dic.'],
-  dayNames: ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'],
-  dayNamesShort: ['Dom.','Lun.','Mar.','Mié.','Jue.','Vie.','Sáb.'],
+  monthNames: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],
+  monthNamesShort: ['Ene.', 'Feb.', 'Mar.', 'Abr.', 'May.', 'Jun.', 'Jul.', 'Ago.', 'Sep.', 'Oct.', 'Nov.', 'Dic.'],
+  dayNames: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+  dayNamesShort: ['Dom.', 'Lun.', 'Mar.', 'Mié.', 'Jue.', 'Vie.', 'Sáb.'],
   today: 'Hoy'
 };
-LocaleConfig.defaultLocale = 'es';
+
+LocaleConfig.locales['en'] = {
+  monthNames: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  monthNamesShort: ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May.', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'],
+  dayNames: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  dayNamesShort: ['Sun.', 'Mon.', 'Tue.', 'Wed.', 'Thu.', 'Fri.', 'Sat.'],
+  today: 'Today'
+};
 
 const eventColors = {
   vacuna: colors.error,
@@ -42,17 +48,6 @@ const eventColors = {
 };
 
 const getColorByType = (type) => eventColors[type] || colors.textTertiary;
-
-const reminderOptions = [
-  { value: 0, label: 'En el momento del evento' },
-  { value: 15, label: '15 minutos antes' },
-  { value: 30, label: '30 minutos antes' },
-  { value: 60, label: '1 hora antes' },
-  { value: 120, label: '2 horas antes' },
-  { value: 1440, label: '1 día antes' },
-  { value: 2880, label: '2 días antes' },
-  { value: 10080, label: '1 semana antes' }
-];
 
 // ✅ helper: YYYY-MM-DD LOCAL (NO UTC)
 const getTodayString = () => {
@@ -80,6 +75,22 @@ const startOfLocalDay = (dateLike) => {
 
 const EventosScreen = ({ navigation }) => {
   const { settings } = useSettings();
+  const { t, i18n } = useTranslation();
+
+  const isDark = settings?.theme === 'dark';
+
+  LocaleConfig.defaultLocale = settings?.language === 'en' ? 'en' : 'es';
+
+  const reminderOptions = [
+    { value: 0, label: t('eventos.reminders.atMoment') },
+    { value: 15, label: t('eventos.reminders.fifteenMinutesBefore') },
+    { value: 30, label: t('eventos.reminders.thirtyMinutesBefore') },
+    { value: 60, label: t('eventos.reminders.oneHourBefore') },
+    { value: 120, label: t('eventos.reminders.twoHoursBefore') },
+    { value: 1440, label: t('eventos.reminders.oneDayBefore') },
+    { value: 2880, label: t('eventos.reminders.twoDaysBefore') },
+    { value: 10080, label: t('eventos.reminders.oneWeekBefore') }
+  ];
 
   const [selectedDate, setSelectedDate] = useState(getTodayString());
   const [eventos, setEventos] = useState([]);
@@ -103,10 +114,9 @@ const EventosScreen = ({ navigation }) => {
     const [yyyy, mm, dd] = selectedDate.split('-').map(Number);
     const horas = horaEvento.getHours();
     const minutos = horaEvento.getMinutes();
-    return new Date(yyyy, mm - 1, dd, horas, minutos, 0, 0); // ✅ local
+    return new Date(yyyy, mm - 1, dd, horas, minutos, 0, 0);
   }, [selectedDate, horaEvento]);
 
-  // ✅ antes comparabas strings (y hoy era UTC). Ahora comparamos día local.
   const esFechaPasada = useCallback(() => {
     const sel = ymdToLocalMidnight(selectedDate);
     const hoy = startOfLocalDay(new Date());
@@ -114,7 +124,6 @@ const EventosScreen = ({ navigation }) => {
     return sel.getTime() < hoy.getTime();
   }, [selectedDate]);
 
-  // permisos + listeners
   useEffect(() => {
     const inicializar = async () => {
       await NotificationService.configurarNotificaciones();
@@ -125,7 +134,6 @@ const EventosScreen = ({ navigation }) => {
     return limpiar;
   }, [navigation]);
 
-  // Carga inicial
   useEffect(() => {
     const cargarDatosIniciales = async () => {
       setIsLoading(true);
@@ -136,9 +144,11 @@ const EventosScreen = ({ navigation }) => {
           setMascotas(misMascotas);
           setMascotaId(misMascotas[0].id);
         } else {
-          Alert.alert("No tienes mascotas", "Para usar el calendario, necesitas registrar una mascota.", [
-            { text: 'OK', onPress: () => navigation.goBack() }
-          ]);
+          Alert.alert(
+            t('eventos.alerts.noPetsTitle'),
+            t('eventos.alerts.noPetsMessage'),
+            [{ text: t('common.ok'), onPress: () => navigation.goBack() }]
+          );
           setMascotas([]);
         }
 
@@ -146,15 +156,14 @@ const EventosScreen = ({ navigation }) => {
         setEventos(eventosData);
       } catch (error) {
         console.error('Error al cargar datos iniciales:', error);
-        Alert.alert('Error', 'No se pudo cargar la información. Por favor, intenta de nuevo.');
+        Alert.alert(t('common.error'), t('eventos.alerts.loadInitialError'));
       } finally {
         setIsLoading(false);
       }
     };
     cargarDatosIniciales();
-  }, [navigation]);
+  }, [navigation, t]);
 
-  // Recargar al enfocar
   useEffect(() => {
     const recargarAlEnfocar = async () => {
       try {
@@ -168,11 +177,10 @@ const EventosScreen = ({ navigation }) => {
     return unsubscribe;
   }, [navigation]);
 
-  // Marcar fechas del calendario
   useEffect(() => {
     const newMarkedDates = {};
     eventos.forEach(evento => {
-      const date = evento.date; // debe venir como YYYY-MM-DD
+      const date = evento.date;
       if (!newMarkedDates[date]) newMarkedDates[date] = { dots: [] };
 
       if (!newMarkedDates[date].dots.some(dot => dot.key === evento.type)) {
@@ -202,7 +210,7 @@ const EventosScreen = ({ navigation }) => {
       const eventosData = await getEventos();
       setEventos(eventosData);
     } catch (error) {
-      Alert.alert('Error', 'No se pudieron actualizar los eventos.');
+      Alert.alert(t('common.error'), t('eventos.alerts.reloadError'));
     } finally {
       setIsLoading(false);
     }
@@ -222,18 +230,18 @@ const EventosScreen = ({ navigation }) => {
 
   const abrirFormulario = () => {
     if (mascotas.length === 0) {
-      Alert.alert("Sin mascotas", "Debes registrar una mascota primero para poder crear eventos.");
+      Alert.alert(t('eventos.alerts.noPetsShortTitle'), t('eventos.alerts.noPetsShortMessage'));
       return;
     }
     if (!selectedDate) {
-      Alert.alert("Selecciona una fecha", "Por favor, elige un día en el calendario para agregar un evento.");
+      Alert.alert(t('eventos.alerts.selectDateTitle'), t('eventos.alerts.selectDateMessage'));
       return;
     }
 
     if (esFechaPasada()) {
       Alert.alert(
-        "Fecha pasada",
-        "Puedes ver los eventos antiguos de este día ✅\n\nPero no puedes crear nuevos eventos en fechas pasadas."
+        t('eventos.alerts.pastDateTitle'),
+        t('eventos.alerts.pastDateMessage')
       );
       return;
     }
@@ -250,11 +258,11 @@ const EventosScreen = ({ navigation }) => {
 
   const validarFormulario = () => {
     if (!title.trim()) {
-      Alert.alert('Error', 'El título es obligatorio');
+      Alert.alert(t('common.error'), t('eventos.alerts.titleRequired'));
       return false;
     }
     if (!mascotaId) {
-      Alert.alert('Error', 'Debe seleccionar una mascota');
+      Alert.alert(t('common.error'), t('eventos.alerts.petRequired'));
       return false;
     }
 
@@ -262,14 +270,13 @@ const EventosScreen = ({ navigation }) => {
     const ahora = new Date();
 
     if (fechaEvento < ahora) {
-      Alert.alert('Error', 'No puedes crear eventos en fechas pasadas');
+      Alert.alert(t('common.error'), t('eventos.alerts.noPastEvents'));
       return false;
     }
 
     return true;
   };
 
-  // ✅ programar con Settings + evitando fallos
   const programarNotificacion = async (eventoCreado) => {
     try {
       if (!settings?.notifications?.eventos) {
@@ -287,14 +294,14 @@ const EventosScreen = ({ navigation }) => {
         fechaRecordatorio = fechaEvento;
       }
 
-      const mascotaNombre = mascotas.find(m => m.id === mascotaId)?.nombre || 'Tu mascota';
+      const mascotaNombre = mascotas.find(m => m.id === mascotaId)?.nombre || t('eventos.defaultPetName');
 
       const notificationId = await NotificationService.programarNotificacionEvento({
         eventoId: eventoCreado.id,
         titulo: title.trim(),
         tipoEvento: type,
         mascotaNombre,
-        fechaEvento, // ✅ local Date
+        fechaEvento,
         minutosAntes,
         fechaRecordatorio,
       });
@@ -329,74 +336,82 @@ const EventosScreen = ({ navigation }) => {
 
       if (!settings?.notifications?.eventos) {
         Alert.alert(
-          '¡Éxito!',
-          'Evento guardado ✅\n\n🔕 Recordatorios desactivados en Ajustes, por eso no se programó ninguna notificación.'
+          t('eventos.alerts.successTitle'),
+          t('eventos.alerts.savedWithoutReminder')
         );
       } else if (notificationId) {
-        let mensaje = 'Evento guardado y recordatorio programado 🎉';
+        let mensaje = t('eventos.alerts.savedWithReminder');
         if (minutosAntesUsados === 0 && reminderMinutes !== 0) {
-          mensaje =
-            'Evento guardado ✅\n\n⚠️ El recordatorio elegido ya quedaba en el pasado, así que se programó “en el momento del evento”.';
+          mensaje = t('eventos.alerts.savedAdjustedReminder');
         }
-        Alert.alert('¡Éxito!', mensaje);
+        Alert.alert(t('eventos.alerts.successTitle'), mensaje);
       } else {
-        let msg = 'Evento guardado ✅\n\n⚠️ No se pudo programar el recordatorio.';
+        let msg = t('eventos.alerts.savedReminderError');
         if (reason === 'permission_denied') {
-          msg += '\n\nRevisa permisos de notificaciones en Ajustes del teléfono.';
+          msg += t('eventos.alerts.permissionDeniedExtra');
         } else {
-          msg += '\n\nPuede ser por restricciones del sistema o permisos.';
+          msg += t('eventos.alerts.unknownReminderExtra');
         }
-        Alert.alert('¡Éxito!', msg);
+        Alert.alert(t('eventos.alerts.successTitle'), msg);
       }
 
       setModalVisible(false);
       await recargarEventos();
     } catch (error) {
-      Alert.alert('Error', `No se pudo guardar el evento: ${error.message || 'Error desconocido'}`);
+      Alert.alert(t('common.error'), `${t('eventos.alerts.saveErrorPrefix')}${error.message || t('eventos.alerts.unknownError')}`);
     }
   };
 
   const eliminarEvento = async (eventoId) => {
-    Alert.alert('Confirmar eliminación', '¿Estás seguro de eliminar este evento y su recordatorio?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteEvento(eventoId);
-            await NotificationService.cancelarNotificacion(String(eventoId));
-            Alert.alert('✅ Éxito', 'Evento y recordatorio eliminados.');
-            await recargarEventos();
-          } catch (error) {
-            Alert.alert('Error', 'No se pudo eliminar el evento.');
+    Alert.alert(
+      t('eventos.alerts.deleteConfirmTitle'),
+      t('eventos.alerts.deleteConfirmMessage'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteEvento(eventoId);
+              await NotificationService.cancelarNotificacion(String(eventoId));
+              Alert.alert(t('eventos.alerts.deleteSuccessTitle'), t('eventos.alerts.deleteSuccessMessage'));
+              await recargarEventos();
+            } catch (error) {
+              Alert.alert(t('common.error'), t('eventos.alerts.deleteError'));
+            }
           }
         }
-      }
-    ]);
+      ]
+    );
   };
 
   const renderEventoItem = ({ item }) => (
-    <EventoItem borderColor={getColorByType(item.type)}>
+    <EventoItem borderColor={getColorByType(item.type)} $isDark={isDark}>
       <EventoHeader>
-        <EventoTitle>{item.title}</EventoTitle>
-        <EliminarBtn onPress={() => eliminarEvento(item.id)}>
+        <EventoTitle $isDark={isDark}>{item.title}</EventoTitle>
+        <EliminarBtn $isDark={isDark} onPress={() => eliminarEvento(item.id)}>
           <EliminarText>🗑️</EliminarText>
         </EliminarBtn>
       </EventoHeader>
-      <EventoMascota>🐕 {item.mascota_nombre || 'No especificada'}</EventoMascota>
+
+      <EventoMascota $isDark={isDark}>
+        🐕 {item.mascota_nombre || t('eventos.unspecifiedPet')}
+      </EventoMascota>
+
       <TipoBadge bgColor={getColorByType(item.type)}>
-        <TipoText>{item.type}</TipoText>
+        <TipoText>{t(`eventos.types.${item.type}`)}</TipoText>
       </TipoBadge>
-      {item.notes && <EventoNotas>📝 {item.notes}</EventoNotas>}
+
+      {item.notes && <EventoNotas $isDark={isDark}>📝 {item.notes}</EventoNotas>}
     </EventoItem>
   );
 
   const renderEmptyList = () => (
     <EmptyContainer>
-      <EmptyIcon>🗓️</EmptyIcon>
-      <EmptyText>No hay eventos para este día.</EmptyText>
-      <EmptyText>¡Toca en "+ AGREGAR" para crear uno!</EmptyText>
+      <EmptyIcon $isDark={isDark}>🗓️</EmptyIcon>
+      <EmptyText $isDark={isDark}>{t('eventos.empty.noEvents')}</EmptyText>
+      <EmptyText $isDark={isDark}>{t('eventos.empty.addEvent')}</EmptyText>
     </EmptyContainer>
   );
 
@@ -406,7 +421,7 @@ const EventosScreen = ({ navigation }) => {
         onDayPress={handleDayPress}
         markedDates={markedDates}
         markingType={'multi-dot'}
-        theme={calendarTheme}
+        theme={getCalendarTheme(isDark)}
         style={{
           margin: 10,
           borderRadius: 12,
@@ -415,24 +430,25 @@ const EventosScreen = ({ navigation }) => {
           shadowOffset: { width: 0, height: 2 },
           shadowOpacity: 0.1,
           shadowRadius: 4,
+          backgroundColor: isDark ? '#1e293b' : colors.surface,
         }}
         monthFormat={'MMMM yyyy'}
         firstDay={1}
       />
 
-      <AppointmentsHeader>
-        <AppointmentsTitle>
-          📅 Eventos del {selectedDate} {esFechaPasada() ? ' (pasado)' : ''}
+      <AppointmentsHeader $isDark={isDark}>
+        <AppointmentsTitle $isDark={isDark}>
+          📅 {t('eventos.header.eventsOf')} {selectedDate}{esFechaPasada() ? ` ${t('eventos.header.past')}` : ''}
         </AppointmentsTitle>
 
         <AddButton onPress={abrirFormulario}>
-          <AddButtonText>+ AGREGAR</AddButtonText>
+          <AddButtonText>{t('eventos.header.addButton')}</AddButtonText>
         </AddButton>
       </AppointmentsHeader>
 
       {!settings?.notifications?.eventos && (
-        <EmptyText style={{ marginHorizontal: 16, marginTop: 8 }}>
-          🔕 Recordatorios desactivados en Ajustes.
+        <EmptyText $isDark={isDark} style={{ marginHorizontal: 16, marginTop: 8 }}>
+          {t('eventos.header.remindersDisabled')}
         </EmptyText>
       )}
     </Fragment>
@@ -440,15 +456,15 @@ const EventosScreen = ({ navigation }) => {
 
   if (isLoading) {
     return (
-      <Container style={{ justifyContent: 'center', alignItems: 'center' }}>
+      <Container $isDark={isDark} style={{ justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <EmptyText>Cargando tu agenda...</EmptyText>
+        <EmptyText $isDark={isDark}>{t('eventos.loadingAgenda')}</EmptyText>
       </Container>
     );
   }
 
   return (
-    <Container>
+    <Container $isDark={isDark}>
       <EventosContainer
         data={eventos.filter(e => e.date === selectedDate)}
         renderItem={renderEventoItem}
@@ -460,19 +476,31 @@ const EventosScreen = ({ navigation }) => {
 
       <Modal visible={modalVisible} transparent animationType="slide">
         <ModalOverlay>
-          <ModalContent>
+          <ModalContent $isDark={isDark}>
             <ModalScrollContainer showsVerticalScrollIndicator={false}>
-              <ModalTitle>✨ Nuevo evento - {selectedDate}</ModalTitle>
+              <ModalTitle $isDark={isDark}>
+                {t('eventos.modal.newEvent')} - {selectedDate}
+              </ModalTitle>
 
-              <Label>Título del evento *</Label>
-              <Input placeholder="Ej: Vacuna antirrábica" value={title} onChangeText={setTitle} />
+              <Label $isDark={isDark}>{t('eventos.form.title')} *</Label>
+              <Input
+                $isDark={isDark}
+                placeholder={t('eventos.form.titlePlaceholder')}
+                value={title}
+                onChangeText={setTitle}
+              />
 
-              <Label>Mascota *</Label>
-              <PickerContainer>
+              <Label $isDark={isDark}>{t('eventos.form.pet')} *</Label>
+              <PickerContainer $isDark={isDark}>
                 <Picker
                   selectedValue={mascotaId}
                   onValueChange={(itemValue) => setMascotaId(itemValue)}
                   enabled={mascotas.length > 0}
+                  dropdownIconColor={isDark ? '#f1f5f9' : colors.textPrimary}
+                  style={{
+                    color: isDark ? '#f1f5f9' : colors.textPrimary,
+                    backgroundColor: isDark ? '#1e293b' : colors.surfaceElevated,
+                  }}
                 >
                   {mascotas.map(m => (
                     <Picker.Item key={m.id} label={`🐕 ${m.nombre}`} value={m.id} />
@@ -480,24 +508,35 @@ const EventosScreen = ({ navigation }) => {
                 </Picker>
               </PickerContainer>
 
-              <Label>Tipo de evento *</Label>
-              <PickerContainer>
-                <Picker selectedValue={type} onValueChange={setType}>
-                  {tiposEventos.map(t => (
+              <Label $isDark={isDark}>{t('eventos.form.type')} *</Label>
+              <PickerContainer $isDark={isDark}>
+                <Picker
+                  selectedValue={type}
+                  onValueChange={setType}
+                  dropdownIconColor={isDark ? '#f1f5f9' : colors.textPrimary}
+                  style={{
+                    color: isDark ? '#f1f5f9' : colors.textPrimary,
+                    backgroundColor: isDark ? '#1e293b' : colors.surfaceElevated,
+                  }}
+                >
+                  {tiposEventos.map(tiposEvento => (
                     <Picker.Item
-                      key={t}
-                      label={t.charAt(0).toUpperCase() + t.slice(1)}
-                      value={t}
+                      key={tiposEvento}
+                      label={t(`eventos.types.${tiposEvento}`)}
+                      value={tiposEvento}
                     />
                   ))}
                 </Picker>
               </PickerContainer>
 
-              <Label>Hora del evento</Label>
-              <HoraSelector onPress={() => setMostrarHora(true)}>
+              <Label $isDark={isDark}>{t('eventos.form.time')}</Label>
+              <HoraSelector $isDark={isDark} onPress={() => setMostrarHora(true)}>
                 <Text>⏰</Text>
-                <HoraText>
-                  {horaEvento.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                <HoraText $isDark={isDark}>
+                  {horaEvento.toLocaleTimeString(i18n.language === 'en' ? 'en-US' : 'es-ES', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
                 </HoraText>
               </HoraSelector>
 
@@ -515,10 +554,10 @@ const EventosScreen = ({ navigation }) => {
               )}
 
               <ReminderContainer>
-                <ReminderLabel>🔔 Recordarme</ReminderLabel>
+                <ReminderLabel $isDark={isDark}>{t('eventos.form.remindMe')}</ReminderLabel>
                 {!settings?.notifications?.eventos && (
-                  <EmptyText style={{ marginBottom: 8 }}>
-                    🔕 Desactivado en Ajustes (se guardará el evento igual).
+                  <EmptyText $isDark={isDark} style={{ marginBottom: 8 }}>
+                    {t('eventos.form.remindersDisabledMessage')}
                   </EmptyText>
                 )}
                 <ReminderOptionsContainer>
@@ -526,9 +565,10 @@ const EventosScreen = ({ navigation }) => {
                     <ReminderOption
                       key={option.value}
                       selected={reminderMinutes === option.value}
+                      $isDark={isDark}
                       onPress={() => setReminderMinutes(option.value)}
                     >
-                      <ReminderOptionText selected={reminderMinutes === option.value}>
+                      <ReminderOptionText selected={reminderMinutes === option.value} $isDark={isDark}>
                         {option.label}
                       </ReminderOptionText>
                     </ReminderOption>
@@ -536,21 +576,22 @@ const EventosScreen = ({ navigation }) => {
                 </ReminderOptionsContainer>
               </ReminderContainer>
 
-              <Label>Notas adicionales</Label>
+              <Label $isDark={isDark}>{t('eventos.form.notes')}</Label>
               <NotasInput
-                placeholder="Información adicional, dosis, veterinario..."
+                $isDark={isDark}
+                placeholder={t('eventos.form.notesPlaceholder')}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
               />
 
-              <BtnContainer>
-                <CancelarBtn onPress={() => setModalVisible(false)}>
-                  <CancelarText>Cancelar</CancelarText>
+              <BtnContainer $isDark={isDark}>
+                <CancelarBtn $isDark={isDark} onPress={() => setModalVisible(false)}>
+                  <CancelarText $isDark={isDark}>{t('common.cancel')}</CancelarText>
                 </CancelarBtn>
 
                 <GuardarBtn onPress={agendarEvento}>
-                  <GuardarText>🎉 Guardar</GuardarText>
+                  <GuardarText>{t('common.save')}</GuardarText>
                 </GuardarBtn>
               </BtnContainer>
             </ModalScrollContainer>

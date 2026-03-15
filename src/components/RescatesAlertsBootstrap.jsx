@@ -1,8 +1,6 @@
-// src/components/RescatesAlertsBootstrap.jsx
 import React, { useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
-import RescateAlertsService from '../services/rescateAlertsService';
-import { getMiPerfilUsuario } from '../services/userService';
+import RescatesNearbyService from '../services/rescatesNearbyService';
 
 const RescatesAlertsBootstrap = () => {
   const { settings } = useSettings();
@@ -13,21 +11,13 @@ const RescatesAlertsBootstrap = () => {
     const run = async () => {
       try {
         if (settings?.notifications?.rescates) {
-          // para no notificar rescates que yo mismo cree (opcional)
-          let myId = null;
-          try {
-            const perfil = await getMiPerfilUsuario();
-            myId = perfil?.id ?? null;
-          } catch {}
-
           if (!canceled) {
-            await RescateAlertsService.start({
-              radiusKm: 3,
-              ignoreCreatorId: myId,
+            await RescatesNearbyService.start({
+              radiusKm: 2,
             });
           }
         } else {
-          RescateAlertsService.stop();
+          RescatesNearbyService.stop();
         }
       } catch (e) {
         console.log('Error RescatesAlertsBootstrap:', e);
@@ -38,7 +28,7 @@ const RescatesAlertsBootstrap = () => {
 
     return () => {
       canceled = true;
-      RescateAlertsService.stop();
+      RescatesNearbyService.stop();
     };
   }, [settings?.notifications?.rescates]);
 

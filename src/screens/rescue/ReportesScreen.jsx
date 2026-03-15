@@ -1,220 +1,414 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View, Text, Alert, ActivityIndicator, Platform, TouchableOpacity,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, ActivityIndicator, Platform, StatusBar } from 'react-native';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { Picker } from '@react-native-picker/picker';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
 
-// Servicios
 import { getMisPerfiles } from '../../services/perfilMascotaService';
 import { generarYCompartirReporte } from '../../services/reportesService';
 
-// Estilos
 import {
-  Container, Header, BackButton, HeaderTitle, ScrollContainer, InfoCard,
-  CardHeader, CardTitle, CardSubtitle, CardContent, OptionButton,
-  OptionIcon, OptionText, Separator, CenteredContainer, DateSelectorRow,
-  DateContainer, DateLabel, DateButton, DateText,
+  Container,
+  ScrollContainer,
+  Card,
+  CardTitle,
+  CardDescription,
+  SectionTitle,
+  OptionGrid,
+  OptionCard,
+  OptionTitle,
+  OptionText,
+  Label,
+  PickerBox,
+  DateRow,
+  DateCol,
+  DateButton,
+  DateButtonText,
+  ExportButton,
+  ExportButtonText,
+  RowBetween,
+  SmallBadge,
+  SmallBadgeText,
+  Separator,
+  getReportesColors,
 } from '../../styles/ReportesStyles';
 
-// Componente DateSelector (sin cambios)
-const DateSelector = ({ label, date, onChange }) => {
-  const [visible, setVisible] = useState(false);
-  const handleChange = (_, selectedDate) => {
-    setVisible(Platform.OS === 'ios');
-    if (selectedDate) onChange(selectedDate);
-  };
-  return (
-    <DateContainer>
-      <DateLabel>{label}</DateLabel>
-      <DateButton onPress={() => setVisible(true)}>
-        <Ionicons name="calendar-outline" size={18} color="#6b7280" />
-        <DateText>{date.toLocaleDateString('es-ES')}</DateText>
-      </DateButton>
-      {visible && <DateTimePicker value={date} mode="date" display="default" onChange={handleChange} />}
-    </DateContainer>
-  );
+const getFirstDayOfMonth = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
 };
 
-// --- Pantalla Principal: Reportes (Refactorizada) ---
-const ReportesScreen = ({ navigation }) => {
-  const [perfilActivo, setPerfilActivo] = useState(null);
-  const [loading, setLoading] = useState(true);
+export default function ReportesScreen({ navigation }) {
+  const { t, i18n } = useTranslation();
+  const { isDarkMode } = useSettings();
+  const colors = getReportesColors(isDarkMode);
 
-  // ===== INICIO DE LA CORRECCIÓN CLAVE #2 =====
-  // Usamos un objeto para el estado de carga, para saber qué botón está cargando.
-  const [generating, setGenerating] = useState({
-    'actividades-pdf': false,
-    'actividades-xlsx': false,
-    'collar-pdf': false,
-    'collar-xlsx': false,
-  });
-  // ====== FIN DE LA CORRECCIÓN CLAVE #2 ======
+  const REPORT_TYPES = [
+    {
+      key: 'eventos',
+      title: t('reportes.types.events'),
+      desc: t('reportes.types.eventsDesc'),
+      icon: 'calendar-check-outline',
+      type: 'mci',
+    },
+    {
+      key: 'teleconsultas',
+      title: t('reportes.types.teleconsults'),
+      desc: t('reportes.types.teleconsultsDesc'),
+      icon: 'videocam-outline',
+      type: 'ion',
+    },
+    {
+      key: 'rescates',
+      title: t('reportes.types.rescues'),
+      desc: t('reportes.types.rescuesDesc'),
+      icon: 'paw-outline',
+      type: 'ion',
+    },
+  ];
 
-  const [rangoActividades, setRangoActividades] = useState({
-    inicio: new Date(new Date().setMonth(new Date().getMonth() - 1)),
-    fin: new Date(),
-  });
-  const [rangoCollar, setRangoCollar] = useState({
-    inicio: new Date(new Date().setDate(new Date().getDate() - 30)),
-    fin: new Date(),
-  });
+  const FORMATS = [
+    {
+      key: 'pdf',
+      title: 'PDF',
+      desc: t('reportes.formats.pdfDesc'),
+      icon: 'file-pdf-box',
+    },
+    {
+      key: 'xlsx',
+      title: 'Excel',
+      desc: t('reportes.formats.excelDesc'),
+      icon: 'microsoft-excel',
+    },
+  ];
 
-  // Carga de perfil (sin cambios)
+  const formatDateLabel = (date) => {
+    if (!date) return t('reportes.selectDate');
+    return new Date(date).toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'es-ES');
+  };
+
+  const [tiposSeleccionados, setTiposSeleccionados] = useState(['eventos']);
+  const [formato, setFormato] = useState('pdf');
+
+  const [mascotas, setMascotas] = useState([]);
+  const [mascotaId, setMascotaId] = useState('');
+
+  const [loadingMascotas, setLoadingMascotas] = useState(true);
+  const [generando, setGenerando] = useState(false);
+
+  const [fechaInicio, setFechaInicio] = useState(getFirstDayOfMonth());
+  const [fechaFin, setFechaFin] = useState(new Date());
+
+  const [showInicio, setShowInicio] = useState(false);
+  const [showFin, setShowFin] = useState(false);
+
+  const requiereMascota = useMemo(() => {
+    return tiposSeleccionados.some(
+      (tipo) => tipo === 'eventos' || tipo === 'teleconsultas'
+    );
+  }, [tiposSeleccionados]);
+
   useEffect(() => {
-    const cargarPerfil = async () => {
+    StatusBar.setBarStyle(isDarkMode ? 'light-content' : 'dark-content', true);
+    if (Platform.OS === 'android') {
+      StatusBar.setBackgroundColor(isDarkMode ? colors.background : '#ffffff', true);
+    }
+  }, [colors, isDarkMode]);
+
+  useEffect(() => {
+    const cargarMascotas = async () => {
       try {
-        setLoading(true);
-        const perfiles = await getMisPerfiles();
-        const idGuardado = await AsyncStorage.getItem('perfilActivoId');
-        let elegido = perfiles?.[0] ?? null;
-        if (idGuardado) {
-          const encontrado = perfiles.find((p) => p.id.toString() === idGuardado);
-          if (encontrado) elegido = encontrado;
-        }
-        setPerfilActivo(elegido);
-      } catch (err) {
-        console.error('Error al cargar perfil:', err);
-        Alert.alert('Error', 'No se pudo obtener la información de la mascota.');
+        setLoadingMascotas(true);
+        const data = await getMisPerfiles();
+        const lista = Array.isArray(data) ? data : [];
+        setMascotas(lista);
+      } catch (error) {
+        Alert.alert(t('common.error'), t('reportes.loadPetsError'));
       } finally {
-        setLoading(false);
+        setLoadingMascotas(false);
       }
     };
-    const unsubscribe = navigation.addListener('focus', cargarPerfil);
-    return unsubscribe;
-  }, [navigation]);
 
-  // --- Lógica de generación (actualizada) ---
-  const handleGenerarReporte = async (tipo, formato) => {
-    const key = `${tipo}-${formato}`; // e.g., 'actividades-pdf'
-    if (generating[key]) return;
+    cargarMascotas();
+  }, [t]);
 
-    // Actualiza el estado de carga solo para este botón
-    setGenerating(prev => ({ ...prev, [key]: true }));
+  const mascotaSeleccionada = useMemo(() => {
+    return mascotas.find((m) => String(m.id) === String(mascotaId));
+  }, [mascotas, mascotaId]);
 
-    const rango = tipo === 'actividades' ? rangoActividades : rangoCollar;
+  const toggleTipoReporte = (key) => {
+    setTiposSeleccionados((prev) => {
+      const exists = prev.includes(key);
 
-    if (rango.inicio > rango.fin) {
-      Alert.alert("Fechas inválidas", "La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'.");
-      setGenerating(prev => ({ ...prev, [key]: false })); // Desactiva el loading
-      return;
+      if (exists) {
+        if (prev.length === 1) return prev;
+        return prev.filter((item) => item !== key);
+      }
+
+      return [...prev, key];
+    });
+  };
+
+  const validar = () => {
+    if (!tiposSeleccionados.length) {
+      Alert.alert(t('reportes.missingInfoTitle'), t('reportes.selectAtLeastOneType'));
+      return false;
     }
 
+    if (fechaInicio > fechaFin) {
+      Alert.alert(
+        t('reportes.invalidRangeTitle'),
+        t('reportes.invalidRangeMessage')
+      );
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleGenerar = async () => {
+    if (!validar()) return;
+
     try {
+      setGenerando(true);
+
       await generarYCompartirReporte({
-        mascotaId: perfilActivo.id,
-        tipo,
+        mascotaId: mascotaId ? Number(mascotaId) : null,
+        tipos: tiposSeleccionados,
         formato,
-        rango,
-        nombreMascota: perfilActivo.nombre,
+        rango: {
+          inicio: fechaInicio,
+          fin: fechaFin,
+        },
+        nombreMascota: mascotaSeleccionada?.nombre || t('reportes.allPetsFileName'),
       });
+
+      Alert.alert(t('common.success'), t('reportes.generatedOk'));
     } catch (error) {
-      console.error(`Fallo al generar reporte (${key}):`, error);
-      Alert.alert('Error', error.message || 'No se pudo generar el reporte.');
+      Alert.alert(t('common.error'), error.message || t('reportes.generateError'));
     } finally {
-      // Desactiva el loading solo para este botón
-      setGenerating(prev => ({ ...prev, [key]: false }));
+      setGenerando(false);
     }
   };
 
-  /* ---------------------------------------------------
-     Renderizado Condicional (Lógica de Protección)
-  --------------------------------------------------- */
+  const renderTipoCard = (item) => {
+    const active = tiposSeleccionados.includes(item.key);
 
-  // 1. Estado de Carga Inicial
-  if (loading) {
     return (
-      <CenteredContainer>
-        <ActivityIndicator size="large" color="#42a8a1" />
-        <Text style={{ marginTop: 10, color: '#555' }}>Cargando información...</Text>
-      </CenteredContainer>
-    );
-  }
+      <OptionCard
+        key={item.key}
+        selected={active}
+        isDarkMode={isDarkMode}
+        onPress={() => toggleTipoReporte(item.key)}
+      >
+        {item.type === 'mci' ? (
+          <MaterialCommunityIcons
+            name={item.icon}
+            size={24}
+            color={active ? colors.primary : colors.textSecondary}
+          />
+        ) : (
+          <Ionicons
+            name={item.icon}
+            size={24}
+            color={active ? colors.primary : colors.textSecondary}
+          />
+        )}
 
-  // 2. Estado sin Mascota Activa
-  if (!perfilActivo) {
+        <OptionTitle isDarkMode={isDarkMode}>{item.title}</OptionTitle>
+        <OptionText isDarkMode={isDarkMode}>{item.desc}</OptionText>
+
+        <SmallBadge
+          isDarkMode={isDarkMode}
+          style={{
+            marginTop: 10,
+            alignSelf: 'flex-start',
+            backgroundColor: active ? colors.primarySoft : colors.surfaceSecondary,
+          }}
+        >
+          <SmallBadgeText
+            isDarkMode={isDarkMode}
+            style={{ color: active ? colors.primary : colors.textSecondary }}
+          >
+            {active ? t('reportes.selected') : t('reportes.tapToAdd')}
+          </SmallBadgeText>
+        </SmallBadge>
+      </OptionCard>
+    );
+  };
+
+  const renderFormatoCard = (item) => {
+    const active = formato === item.key;
+
     return (
-      <>
-        <Header>
-          <BackButton onPress={() => navigation.goBack()}>
-            <Ionicons name="arrow-back" size={28} color="#333" />
-          </BackButton>
-          <HeaderTitle>Reportes</HeaderTitle>
-        </Header>
-        <CenteredContainer>
-          <Ionicons name="paw-outline" size={60} color="#ccc" />
-          <Text style={{ textAlign: 'center', padding: 20, color: '#555', fontSize: 16 }}>
-            No se encontró una mascota activa.
-          </Text>
-          <Text style={{ textAlign: 'center', paddingHorizontal: 40, color: '#777' }}>
-            Por favor, selecciona una desde la pantalla de inicio o añade una nueva para poder generar reportes.
-          </Text>
-        </CenteredContainer>
-      </>
-    );
-  }
-  const esPerro = perfilActivo.especie?.toLowerCase().trim().includes('canino');
-  const tieneCollar = Boolean(perfilActivo.collar_id);
+      <OptionCard
+        key={item.key}
+        selected={active}
+        isDarkMode={isDarkMode}
+        onPress={() => setFormato(item.key)}
+      >
+        <MaterialCommunityIcons
+          name={item.icon}
+          size={24}
+          color={active ? colors.primary : colors.textSecondary}
+        />
 
-  // --- Renderizado Principal (con botones actualizados) ---
+        <OptionTitle isDarkMode={isDarkMode}>{item.title}</OptionTitle>
+        <OptionText isDarkMode={isDarkMode}>{item.desc}</OptionText>
+      </OptionCard>
+    );
+  };
+
   return (
-    <Container>
-      <Header>
-        <BackButton onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={28} color="#333" /></BackButton>
-        <HeaderTitle>Generar reportes</HeaderTitle>
-      </Header>
+    <Container isDarkMode={isDarkMode}>
       <ScrollContainer>
-        {/* --- REPORTE DE ACTIVIDADES --- */}
-        <InfoCard>
-          <CardHeader>
-            <Ionicons name="document-text-outline" size={32} color="#3b82f6" />
-            <View><CardTitle>Reporte de actividades</CardTitle><CardSubtitle>Exporta el historial de eventos de {perfilActivo.nombre}.</CardSubtitle></View>
-          </CardHeader>
-          <DateSelectorRow>
-            <DateSelector label="Desde" date={rangoActividades.inicio} onChange={(d) => setRangoActividades((prev) => ({ ...prev, inicio: d }))} />
-            <DateSelector label="Hasta" date={rangoActividades.fin} onChange={(d) => setRangoActividades((prev) => ({ ...prev, fin: d }))} />
-          </DateSelectorRow>
-          <CardContent>
-            <OptionButton disabled={generating['actividades-pdf']} onPress={() => handleGenerarReporte('actividades', 'pdf')}>
-              {generating['actividades-pdf'] ? <ActivityIndicator color="#d32f2f" /> : <OptionIcon><Ionicons name="document-outline" size={24} color="#d32f2f" /></OptionIcon>}
-              <OptionText>Exportar como PDF</OptionText>
-            </OptionButton>
-            <Separator />
-            <OptionButton disabled={generating['actividades-xlsx']} onPress={() => handleGenerarReporte('actividades', 'xlsx')}>
-              {generating['actividades-xlsx'] ? <ActivityIndicator color="#16a34a" /> : <OptionIcon><Ionicons name="grid-outline" size={24} color="#16a34a" /></OptionIcon>}
-              <OptionText>Exportar como Excel</OptionText>
-            </OptionButton>
-          </CardContent>
-        </InfoCard>
+        <Card isDarkMode={isDarkMode}>
+          <RowBetween>
+            <CardTitle isDarkMode={isDarkMode}>{t('reportes.exportTitle')}</CardTitle>
 
-        {/* --- REPORTE DEL COLLAR --- */}
-        {esPerro && tieneCollar && (
-          <InfoCard>
-            <CardHeader>
-              <Ionicons name="hardware-chip-outline" size={32} color="#f59e0b" />
-              <View><CardTitle>Reporte de datos del collar</CardTitle><CardSubtitle>Exporta datos biométricos y de actividad.</CardSubtitle></View>
-            </CardHeader>
-            <DateSelectorRow>
-              <DateSelector label="Desde" date={rangoCollar.inicio} onChange={(d) => setRangoCollar((prev) => ({ ...prev, inicio: d }))} />
-              <DateSelector label="Hasta" date={rangoCollar.fin} onChange={(d) => setRangoCollar((prev) => ({ ...prev, fin: d }))} />
-            </DateSelectorRow>
-            <CardContent>
-              <OptionButton disabled={generating['collar-pdf']} onPress={() => handleGenerarReporte('collar', 'pdf')}>
-                {generating['collar-pdf'] ? <ActivityIndicator color="#d32f2f" /> : <OptionIcon><Ionicons name="document-outline" size={24} color="#d32f2f" /></OptionIcon>}
-                <OptionText>Exportar como PDF</OptionText>
-              </OptionButton>
-              <Separator />
-              <OptionButton disabled={generating['collar-xlsx']} onPress={() => handleGenerarReporte('collar', 'xlsx')}>
-                {generating['collar-xlsx'] ? <ActivityIndicator color="#16a34a" /> : <OptionIcon><Ionicons name="grid-outline" size={24} color="#16a34a" /></OptionIcon>}
-                <OptionText>Exportar como Excel</OptionText>
-              </OptionButton>
-            </CardContent>
-          </InfoCard>
+            <SmallBadge isDarkMode={isDarkMode}>
+              <SmallBadgeText isDarkMode={isDarkMode}>
+                {t('reportes.formatsBadge')}
+              </SmallBadgeText>
+            </SmallBadge>
+          </RowBetween>
+
+          <CardDescription isDarkMode={isDarkMode}>
+            {t('reportes.exportDescription')}
+          </CardDescription>
+        </Card>
+
+        <Card isDarkMode={isDarkMode}>
+          <SectionTitle isDarkMode={isDarkMode}>{t('reportes.step1')}</SectionTitle>
+
+          <OptionGrid>
+            {REPORT_TYPES.map(renderTipoCard)}
+          </OptionGrid>
+
+          <Separator isDarkMode={isDarkMode} />
+
+          <SectionTitle isDarkMode={isDarkMode}>{t('reportes.step2')}</SectionTitle>
+
+          <OptionGrid>
+            {FORMATS.map(renderFormatoCard)}
+          </OptionGrid>
+        </Card>
+
+        <Card isDarkMode={isDarkMode}>
+          <SectionTitle isDarkMode={isDarkMode}>{t('reportes.step3')}</SectionTitle>
+
+          {requiereMascota && (
+            <>
+              <Label isDarkMode={isDarkMode}>{t('reportes.pet')}</Label>
+
+              <PickerBox isDarkMode={isDarkMode}>
+                {loadingMascotas ? (
+                  <ActivityIndicator
+                    style={{ paddingVertical: 16 }}
+                    color={colors.primary}
+                  />
+                ) : (
+                  <Picker
+                    selectedValue={mascotaId}
+                    onValueChange={(value) => setMascotaId(value)}
+                    dropdownIconColor={colors.textPrimary}
+                    style={{ color: colors.textPrimary }}
+                  >
+                    <Picker.Item
+                      label={t('reportes.allPets')}
+                      value=""
+                    />
+
+                    {mascotas.map((m) => (
+                      <Picker.Item
+                        key={m.id}
+                        label={`🐾 ${m.nombre}`}
+                        value={String(m.id)}
+                      />
+                    ))}
+                  </Picker>
+                )}
+              </PickerBox>
+            </>
+          )}
+
+          <Label isDarkMode={isDarkMode}>{t('reportes.dateRange')}</Label>
+
+          <DateRow>
+            <DateCol>
+              <Label isDarkMode={isDarkMode}>{t('reportes.from')}</Label>
+
+              <DateButton isDarkMode={isDarkMode} onPress={() => setShowInicio(true)}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <DateButtonText isDarkMode={isDarkMode}>
+                  {formatDateLabel(fechaInicio)}
+                </DateButtonText>
+              </DateButton>
+            </DateCol>
+
+            <DateCol>
+              <Label isDarkMode={isDarkMode}>{t('reportes.to')}</Label>
+
+              <DateButton isDarkMode={isDarkMode} onPress={() => setShowFin(true)}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={18}
+                  color={colors.primary}
+                />
+                <DateButtonText isDarkMode={isDarkMode}>
+                  {formatDateLabel(fechaFin)}
+                </DateButtonText>
+              </DateButton>
+            </DateCol>
+          </DateRow>
+
+          <ExportButton
+            isDarkMode={isDarkMode}
+            onPress={handleGenerar}
+            disabled={generando}
+          >
+            {generando ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Ionicons name="download-outline" size={20} color="#fff" />
+            )}
+
+            <ExportButtonText>
+              {generando ? t('reportes.generating') : t('reportes.generateAndShare')}
+            </ExportButtonText>
+          </ExportButton>
+        </Card>
+
+        {showInicio && (
+          <DateTimePicker
+            value={fechaInicio}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            onChange={(e, date) => {
+              setShowInicio(false);
+              if (date) setFechaInicio(date);
+            }}
+          />
+        )}
+
+        {showFin && (
+          <DateTimePicker
+            value={fechaFin}
+            mode="date"
+            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+            onChange={(e, date) => {
+              setShowFin(false);
+              if (date) setFechaFin(date);
+            }}
+          />
         )}
       </ScrollContainer>
     </Container>
   );
-};
-
-export default ReportesScreen;
+}

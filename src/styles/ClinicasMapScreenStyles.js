@@ -1,585 +1,608 @@
-// src/styles/ClinicasMapScreenStyles.js
-
 import { StyleSheet, Platform } from 'react-native';
 
-export default StyleSheet.create({
-  // ============ CONTAINER PRINCIPAL ============
-  container: {
-    flex: 1,
-    backgroundColor: '#f4f7f9',
+const palette = {
+  light: {
+    container: '#f4f7f9',
+    surface: '#ffffff',
+    surfaceSoft: '#f0fdfa',
+    surfaceMuted: '#f3f4f6',
+    text: '#1f2937',
+    textSecondary: '#6b7280',
+    textSoft: '#64748b',
+    border: '#f3f4f6',
+    borderStrong: '#42a8a1',
+    handle: '#d1d5db',
+    overlay: 'rgba(255, 255, 255, 0.95)',
+    blueSoft: '#dbeafe',
+    redSoft: '#fecaca',
   },
+  dark: {
+    container: '#0f172a',
+    surface: '#1e293b',
+    surfaceSoft: '#0f2f33',
+    surfaceMuted: '#334155',
+    text: '#f1f5f9',
+    textSecondary: '#cbd5e1',
+    textSoft: '#94a3b8',
+    border: '#334155',
+    borderStrong: '#42a8a1',
+    handle: '#475569',
+    overlay: 'rgba(30, 41, 59, 0.95)',
+    blueSoft: '#1e3a8a',
+    redSoft: '#7f1d1d',
+  },
+};
 
-  map: {
-    flex: 1,
-  },
+export default function createStyles(isDark = false) {
+  const c = isDark ? palette.dark : palette.light;
 
-  // ============ PANTALLA DE CARGA ============
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f4f7f9',
-    paddingHorizontal: 20,
-  },
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: c.container,
+    },
 
-  loadingText: {
-    marginTop: 15,
-    fontSize: 16,
-    color: '#64748b',
-    textAlign: 'center',
-    fontWeight: '500',
-  },
+    map: {
+      flex: 1,
+    },
 
-  loadingIndicator: {
-    paddingVertical: 20,
-  },
+    centered: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: c.container,
+      paddingHorizontal: 20,
+    },
 
-  // ============ CONTROLES SUPERIORES - POSICIÓN FIJA ============
-  headerControls: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    zIndex: 1000,
-    // ✅ Sin dependencia de insets aquí - se maneja en el componente
-  },
+    loadingText: {
+      marginTop: 15,
+      fontSize: 16,
+      color: c.textSoft,
+      textAlign: 'center',
+      fontWeight: '500',
+    },
 
-  backButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 25,
-    padding: 12,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
+    loadingIndicator: {
+      paddingVertical: 20,
+    },
 
-  rightControls: {
-    alignItems: 'flex-end',
-    gap: 10,
-  },
+    headerControls: {
+      position: 'absolute',
+      left: 16,
+      right: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      zIndex: 1000,
+    },
 
-  mapTypeButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
+    backButton: {
+      backgroundColor: c.overlay,
+      borderRadius: 25,
+      padding: 12,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
 
-  mapTypeText: {
-    fontSize: 12,
-    color: '#333',
-    fontWeight: '500',
-  },
+    rightControls: {
+      alignItems: 'flex-end',
+      gap: 10,
+    },
 
-  // ============ FILTROS ============
-  filtros: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
-    padding: 4,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
+    mapTypeButton: {
+      backgroundColor: c.overlay,
+      borderRadius: 20,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
 
-  filtroBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    marginHorizontal: 2,
-  },
+    mapTypeText: {
+      fontSize: 12,
+      color: c.text,
+      fontWeight: '500',
+    },
 
-  filtroActivo: {
-    backgroundColor: '#42a8a1',
-  },
+    filtros: {
+      flexDirection: 'row',
+      backgroundColor: c.overlay,
+      borderRadius: 20,
+      padding: 4,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
 
-  filtroTxt: {
-    fontSize: 12,
-    color: '#64748b',
-    fontWeight: '500',
-  },
+    filtroBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      marginHorizontal: 2,
+    },
 
-  filtroTxtActivo: {
-    color: '#ffffff',
-    fontWeight: '600',
-  },
+    filtroActivo: {
+      backgroundColor: '#42a8a1',
+    },
 
-  // ============ PANEL DESLIZABLE ============
-  bottomSheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
-  },
+    filtroTxt: {
+      fontSize: 12,
+      color: c.textSoft,
+      fontWeight: '500',
+    },
 
-  dragHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: '#d1d5db',
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginBottom: 10,
-  },
+    filtroTxtActivo: {
+      color: '#ffffff',
+      fontWeight: '600',
+    },
 
-  // ============ HEADER DEL PANEL ============
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    marginBottom: 12,
-  },
+    bottomSheet: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: c.surface,
+      borderTopLeftRadius: 20,
+      borderTopRightRadius: 20,
+      paddingHorizontal: 20,
+      paddingTop: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.18,
+          shadowRadius: 8,
+        },
+        android: {
+          elevation: 8,
+        },
+      }),
+    },
 
-  listHeader: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1f2937',
-    flex: 1,
-  },
+    dragHandle: {
+      width: 40,
+      height: 4,
+      backgroundColor: c.handle,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginBottom: 10,
+    },
 
-  // ✅ BOTÓN TOGGLE CORREGIDO
-  togglePanelButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#f3f4f6',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      marginBottom: 12,
+    },
 
-  refreshButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#dbeafe',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
+    listHeader: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.text,
+      flex: 1,
+    },
 
-  clearRouteButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#fecaca',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
+    togglePanelButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: c.surfaceMuted,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
 
-  // ============ CLÍNICA SELECCIONADA ============
-  selectedClinicaContainer: {
-    backgroundColor: '#f0fdfa',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#42a8a1',
-  },
+    refreshButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: c.blueSoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
 
-  selectedClinicaInfo: {
-    marginBottom: 12,
-  },
+    clearRouteButton: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: c.redSoft,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginLeft: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
 
-  selectedClinicaName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1f2937',
-    marginBottom: 6,
-  },
+    selectedClinicaContainer: {
+      backgroundColor: c.surfaceSoft,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 16,
+      borderLeftWidth: 4,
+      borderLeftColor: '#42a8a1',
+    },
 
-  selectedClinicaAddress: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 8,
-    lineHeight: 20,
-  },
+    selectedClinicaInfo: {
+      marginBottom: 12,
+    },
 
-  phoneContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-    marginBottom: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
+    selectedClinicaName: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.text,
+      marginBottom: 6,
+    },
 
-  phoneText: {
-    fontSize: 14,
-    color: '#10b981',
-    fontWeight: '500',
-  },
+    selectedClinicaAddress: {
+      fontSize: 14,
+      color: c.textSecondary,
+      marginBottom: 8,
+      lineHeight: 20,
+    },
 
-  routeInfoContainer: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 8,
-    marginTop: 4,
-    alignSelf: 'flex-start',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
+    phoneContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: c.surface,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      alignSelf: 'flex-start',
+      marginBottom: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
 
-  routeInfoText: {
-    fontSize: 14,
-    color: '#374151',
-    fontWeight: '500',
-  },
+    phoneText: {
+      fontSize: 14,
+      color: '#10b981',
+      fontWeight: '500',
+    },
 
-  // ============ MODOS DE TRANSPORTE ============
-  transportLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 10,
-  },
+    routeInfoContainer: {
+      backgroundColor: c.surface,
+      borderRadius: 8,
+      padding: 8,
+      marginTop: 4,
+      alignSelf: 'flex-start',
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
 
-  transportModes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
+    routeInfoText: {
+      fontSize: 14,
+      color: c.text,
+      fontWeight: '500',
+    },
 
-  transportBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#e5e7eb',
-    minWidth: 75,
-    justifyContent: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
+    transportLabel: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: c.text,
+      marginBottom: 8,
+    },
 
-  transportText: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#6b7280',
-  },
+    transportModes: {
+      flexDirection: 'row',
+      flexWrap: 'nowrap',
+      gap: 6,
+      marginBottom: 12,
+    },
 
-  loadingRouteContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
+    transportBtn: {
+      flex: 1,
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      paddingHorizontal: 4,
+      paddingVertical: 8,
+      borderRadius: 12,
+      backgroundColor: c.surface,
+      borderWidth: 1.5,
+      borderColor: c.border,
+      minWidth: 0,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
 
-  loadingRouteText: {
-    fontSize: 14,
-    color: '#42a8a1',
-    fontStyle: 'italic',
-  },
+    transportText: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: c.textSecondary,
+      textAlign: 'center',
+    },
 
-  // ============ LISTA DE CLÍNICAS ============
-  lista: {
-    flex: 1,
-    paddingTop: 8,
-  },
+    loadingRouteContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      backgroundColor: c.surface,
+      borderRadius: 8,
+      alignSelf: 'flex-start',
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
 
-  // ============ TARJETAS DE CLÍNICAS ============
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-    borderWidth: 1,
-    borderColor: '#f3f4f6',
-  },
+    loadingRouteText: {
+      fontSize: 14,
+      color: '#42a8a1',
+      fontStyle: 'italic',
+    },
 
-  cardSelected: {
-    borderColor: '#42a8a1',
-    borderWidth: 2,
-    backgroundColor: '#f0fdfa',
-  },
+    lista: {
+      flex: 1,
+      paddingTop: 8,
+    },
 
-  iconContainer: {
-    backgroundColor: '#f0fdfa',
-    borderRadius: 25,
-    padding: 12,
-    marginRight: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+      borderWidth: 1,
+      borderColor: c.border,
+    },
 
-  cardContent: {
-    flex: 1,
-    gap: 4,
-  },
+    cardSelected: {
+      borderColor: '#42a8a1',
+      borderWidth: 2,
+      backgroundColor: c.surfaceSoft,
+    },
 
-  nombre: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1f2937',
-    marginBottom: 2,
-  },
+    iconContainer: {
+      backgroundColor: c.surfaceSoft,
+      borderRadius: 25,
+      padding: 12,
+      marginRight: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  dato: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 4,
-  },
+    cardContent: {
+      flex: 1,
+      gap: 4,
+    },
 
-  telefonoContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
+    nombre: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: c.text,
+      marginBottom: 2,
+    },
 
-  telefono: {
-    fontSize: 12,
-    color: '#10b981',
-    fontWeight: '500',
-  },
+    dato: {
+      fontSize: 14,
+      color: c.textSecondary,
+      marginBottom: 4,
+    },
 
-  routeIconButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: '#f0fdfa',
-    marginLeft: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
-  },
+    telefonoContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
 
-  // ============ CALLOUT DEL MAPA ============
-  callout: {
-    minWidth: 200,
-    maxWidth: 250,
-  },
+    telefono: {
+      fontSize: 12,
+      color: '#10b981',
+      fontWeight: '500',
+    },
 
-  calloutContainer: {
-    padding: 8,
-    gap: 4,
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 2,
-      },
-    }),
-  },
+    routeIconButton: {
+      padding: 8,
+      borderRadius: 20,
+      backgroundColor: c.surfaceSoft,
+      marginLeft: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.1,
+          shadowRadius: 2,
+        },
+        android: {
+          elevation: 1,
+        },
+      }),
+    },
 
-  calloutTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1f2937',
-  },
+    callout: {
+      minWidth: 200,
+      maxWidth: 250,
+    },
 
-  calloutDescription: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
+    calloutContainer: {
+      padding: 8,
+      gap: 4,
+      backgroundColor: c.surface,
+      borderRadius: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 2,
+        },
+      }),
+    },
 
-  calloutPhone: {
-    fontSize: 12,
-    color: '#10b981',
-    fontWeight: '500',
-  },
+    calloutTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: c.text,
+    },
 
-  calloutActionText: {
-    fontSize: 11,
-    color: '#42a8a1',
-    fontStyle: 'italic',
-    marginTop: 2,
-  },
+    calloutDescription: {
+      fontSize: 12,
+      color: c.textSecondary,
+    },
 
-  // ============ MANEJO DE ERRORES ============
-  errorContainer: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
+    calloutPhone: {
+      fontSize: 12,
+      color: '#10b981',
+      fontWeight: '500',
+    },
 
-  errorText: {
-    fontSize: 16,
-    color: '#6b7280',
-    textAlign: 'center',
-  },
+    calloutActionText: {
+      fontSize: 11,
+      color: '#42a8a1',
+      fontStyle: 'italic',
+      marginTop: 2,
+    },
 
-  retryButton: {
-    backgroundColor: '#42a8a1',
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    marginTop: 8,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#42a8a1',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
+    errorContainer: {
+      alignItems: 'center',
+      paddingVertical: 40,
+      gap: 12,
+    },
 
-  retryText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});
+    errorText: {
+      fontSize: 16,
+      color: c.textSecondary,
+      textAlign: 'center',
+    },
+
+    retryButton: {
+      backgroundColor: '#42a8a1',
+      borderRadius: 20,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+      marginTop: 8,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#42a8a1',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.3,
+          shadowRadius: 4,
+        },
+        android: {
+          elevation: 4,
+        },
+      }),
+    },
+
+    retryText: {
+      color: '#ffffff',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+  });
+}

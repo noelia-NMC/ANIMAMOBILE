@@ -8,6 +8,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ScrollView, View, Text, ActivityIndicator, RefreshControl } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { ref, onValue } from 'firebase/database';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
 import { db } from '../../config/firebaseConfig';
 
 import {
@@ -21,6 +23,20 @@ import {
 const STALE_MS = 25000; // si en 25s no cambia nada, consideramos "sin conexión"
 
 const CollarGraphsScreen = () => {
+  const { t, i18n } = useTranslation();
+  const { settings } = useSettings();
+
+  const isDark = settings?.theme === 'dark';
+
+  const palette = {
+    background: isDark ? '#0f172a' : '#f8f9fa',
+    textPrimary: isDark ? '#f1f5f9' : '#111827',
+    textSecondary: isDark ? '#94a3b8' : '#6c757d',
+    error: isDark ? '#f87171' : '#dc3545',
+    card: isDark ? '#1e293b' : '#ffffff',
+    primary: '#42a8a1',
+  };
+
   const [historialDatos, setHistorialDatos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -56,28 +72,28 @@ const CollarGraphsScreen = () => {
 
   const interpretarActividad = (nivel) => {
     const n = Number(nivel) || 0;
-    if (n <= 15) return 'En reposo';
-    if (n <= 35) return 'Tranquilo';
-    if (n <= 55) return 'Activo';
-    if (n <= 75) return 'Muy activo';
-    if (n <= 90) return 'Inquieto';
-    return 'Muy alterado';
+    if (n <= 15) return t('collar.behavior.states.resting');
+    if (n <= 35) return t('collar.behavior.states.calm');
+    if (n <= 55) return t('collar.behavior.states.active');
+    if (n <= 75) return t('collar.behavior.states.very_active');
+    if (n <= 90) return t('collar.behavior.states.restless');
+    return t('collar.behavior.states.very_upset');
   };
 
   const consejoRapidoTemperatura = (tempCorporal) => {
-    const t = Number(tempCorporal) || 0;
-    if (t > 0 && t < 37.0) return 'Puede estar baja: abrigo ligero y vuelve a medir en 10–15 min.';
-    if (t <= 39.4) return 'Se ve estable. Mantén agua y revisa el historial.';
-    if (t <= 39.9) return 'Algo elevada: descanso + agua y vuelve a medir en 10–15 min.';
-    if (t <= 40.5) return 'Elevada: lugar fresco, sin ejercicio. Si hay síntomas, consulta.';
-    return 'Muy elevada: lugar fresco + agua. Si persiste o hay síntomas, consulta.';
+    const temp = Number(tempCorporal) || 0;
+    if (temp > 0 && temp < 37.0) return t('collarGraphs.tips.temperature.low');
+    if (temp <= 39.4) return t('collarGraphs.tips.temperature.stable');
+    if (temp <= 39.9) return t('collarGraphs.tips.temperature.a_bit_high');
+    if (temp <= 40.5) return t('collarGraphs.tips.temperature.high');
+    return t('collarGraphs.tips.temperature.very_high');
   };
 
   const consejoRapidoActividad = (sonido) => {
     const s = Number(sonido) || 0;
-    if (s <= 35) return 'Normal en reposo.';
-    if (s <= 75) return 'Actividad normal/alta.';
-    return 'Si se mantiene alto, revisa estrés/ruido o molestias.';
+    if (s <= 35) return t('collarGraphs.tips.activity.rest');
+    if (s <= 75) return t('collarGraphs.tips.activity.normal_high');
+    return t('collarGraphs.tips.activity.high');
   };
 
   // -------------------------
@@ -131,7 +147,7 @@ const CollarGraphsScreen = () => {
 
           // Guardamos la hora de lectura (aunque no cambie)
           const ahora = new Date();
-          const fechaHora = ahora.toLocaleString('es-BO', { hour12: false });
+          const fechaHora = ahora.toLocaleString(i18n.language === 'en' ? 'en-US' : 'es-BO', { hour12: false });
           setUltimaLectura(fechaHora);
 
           // ✅ Si NO cambió el dato, NO guardes registro
@@ -145,7 +161,7 @@ const CollarGraphsScreen = () => {
           lastLiveAtRef.current = Date.now();
           setConectado(true);
 
-          const tiempo = ahora.toLocaleTimeString('es-BO', {
+          const tiempo = ahora.toLocaleTimeString(i18n.language === 'en' ? 'en-US' : 'es-BO', {
             hour: '2-digit',
             minute: '2-digit',
             hour12: false
@@ -168,7 +184,7 @@ const CollarGraphsScreen = () => {
         },
         (errFirebase) => {
           console.error('Error cargando historial:', errFirebase);
-          setError('No se pudo cargar el historial.');
+          setError(t('collarGraphs.alerts.load_history_error'));
           setCargando(false);
           setRefreshing(false);
           setConectado(false);
@@ -176,12 +192,12 @@ const CollarGraphsScreen = () => {
       );
     } catch (err) {
       console.error('Error conectando:', err);
-      setError('Error de conexión.');
+      setError(t('collarGraphs.alerts.connection_error'));
       setCargando(false);
       setRefreshing(false);
       setConectado(false);
     }
-  }, []);
+  }, [i18n.language, t]);
 
   useEffect(() => {
     iniciarListener();
@@ -204,10 +220,10 @@ const CollarGraphsScreen = () => {
   // UI: Charts
   // -------------------------
   const EmptyChart = ({ title, message }) => (
-    <ChartContainer>
-      <ChartTitle>{title}</ChartTitle>
-      <Text style={{ textAlign: 'center', color: '#6c757d', padding: 18, fontSize: 13 }}>
-        {message || 'Aún no hay datos.'}
+    <ChartContainer isDark={isDark}>
+      <ChartTitle isDark={isDark}>{title}</ChartTitle>
+      <Text style={{ textAlign: 'center', color: palette.textSecondary, padding: 18, fontSize: 13 }}>
+        {message || t('collarGraphs.empty.no_data_yet')}
       </Text>
     </ChartContainer>
   );
@@ -222,13 +238,13 @@ const CollarGraphsScreen = () => {
       <View style={{ paddingHorizontal: 15, paddingBottom: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text style={{ fontSize: 12, color: '#1f8a84', fontWeight: '800' }}>
-            Máx: {redondear(maxValue, decimals).toFixed(decimals)}{unit}
+            {t('collarGraphs.stats.max')}: {redondear(maxValue, decimals).toFixed(decimals)}{unit}
           </Text>
           <Text style={{ fontSize: 12, color: '#dc3545', fontWeight: '800' }}>
-            Mín: {redondear(minValue, decimals).toFixed(decimals)}{unit}
+            {t('collarGraphs.stats.min')}: {redondear(minValue, decimals).toFixed(decimals)}{unit}
           </Text>
-          <Text style={{ fontSize: 12, color: '#374151', fontWeight: '800' }}>
-            Prom: {redondear(avgValue, decimals).toFixed(decimals)}{unit}
+          <Text style={{ fontSize: 12, color: palette.textPrimary, fontWeight: '800' }}>
+            {t('collarGraphs.stats.avg')}: {redondear(avgValue, decimals).toFixed(decimals)}{unit}
           </Text>
         </View>
       </View>
@@ -249,7 +265,11 @@ const CollarGraphsScreen = () => {
       return (
         <EmptyChart
           title={title}
-          message={ultimaLectura ? `Sin conexión. Última lectura: ${ultimaLectura}` : 'Sin conexión. Esperando lecturas...'}
+          message={
+            ultimaLectura
+              ? `${t('collarGraphs.connection.offline_prefix')} ${ultimaLectura}`
+              : t('collarGraphs.connection.waiting_readings')
+          }
         />
       );
     }
@@ -264,11 +284,11 @@ const CollarGraphsScreen = () => {
     const range = maxValue - minValue || 1;
 
     return (
-      <ChartContainer>
-        <ChartTitle>{title}</ChartTitle>
+      <ChartContainer isDark={isDark}>
+        <ChartTitle isDark={isDark}>{title}</ChartTitle>
         <StatsRow values={valores} unit={valueType === 'sound' ? '%' : '°C'} decimals={valueType === 'sound' ? 0 : 1} />
 
-        <LineChart>
+        <LineChart isDark={isDark}>
           {sliced.map((item, index) => {
             const value = Number(item[dataKey]) || 0;
             const height = ((value - minValue) / range) * 100 + 10;
@@ -287,8 +307,8 @@ const CollarGraphsScreen = () => {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 15, marginTop: 10 }}>
           {sliced.map((item, index) => (
             <View key={index} style={{ alignItems: 'center', flex: 1 }}>
-              <Text style={{ fontSize: 10, color: '#6c757d' }}>{item.tiempo}</Text>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: '#111827' }}>
+              <Text style={{ fontSize: 10, color: palette.textSecondary }}>{item.tiempo}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: palette.textPrimary }}>
                 {formatValue(item[dataKey], valueType)}
               </Text>
             </View>
@@ -304,7 +324,11 @@ const CollarGraphsScreen = () => {
       return (
         <EmptyChart
           title={title}
-          message={ultimaLectura ? `Sin conexión. Última lectura: ${ultimaLectura}` : 'Sin conexión. Esperando lecturas...'}
+          message={
+            ultimaLectura
+              ? `${t('collarGraphs.connection.offline_prefix')} ${ultimaLectura}`
+              : t('collarGraphs.connection.waiting_readings')
+          }
         />
       );
     }
@@ -319,8 +343,8 @@ const CollarGraphsScreen = () => {
     const range = maxValue - minValue || 1;
 
     return (
-      <ChartContainer>
-        <ChartTitle>{title}</ChartTitle>
+      <ChartContainer isDark={isDark}>
+        <ChartTitle isDark={isDark}>{title}</ChartTitle>
         <StatsRow values={valores} unit={valueType === 'sound' ? '%' : '°C'} decimals={valueType === 'sound' ? 0 : 1} />
 
         <SimpleChart>
@@ -331,8 +355,8 @@ const CollarGraphsScreen = () => {
             return (
               <View key={index} style={{ alignItems: 'center', flex: 1 }}>
                 <ChartBar color={color} height={height} />
-                <ChartLabel>{item.tiempo}</ChartLabel>
-                <ChartValue>{formatValue(value, valueType)}</ChartValue>
+                <ChartLabel isDark={isDark}>{item.tiempo}</ChartLabel>
+                <ChartValue isDark={isDark}>{formatValue(value, valueType)}</ChartValue>
               </View>
             );
           })}
@@ -346,10 +370,10 @@ const CollarGraphsScreen = () => {
   // -------------------------
   if (cargando) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }}>
-        <ActivityIndicator size="large" color="#42a8a1" />
-        <Text style={{ marginTop: 15, fontSize: 16, color: '#6c757d', fontWeight: '500' }}>
-          Cargando gráficos...
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background }}>
+        <ActivityIndicator size="large" color={palette.primary} />
+        <Text style={{ marginTop: 15, fontSize: 16, color: palette.textSecondary, fontWeight: '500' }}>
+          {t('collarGraphs.loading')}
         </Text>
       </View>
     );
@@ -357,9 +381,9 @@ const CollarGraphsScreen = () => {
 
   if (error) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa', padding: 20 }}>
-        <Text style={{ fontSize: 18, color: '#dc3545', marginBottom: 10, fontWeight: '600' }}>Error</Text>
-        <Text style={{ fontSize: 14, color: '#6c757d', textAlign: 'center' }}>{error}</Text>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background, padding: 20 }}>
+        <Text style={{ fontSize: 18, color: palette.error, marginBottom: 10, fontWeight: '600' }}>{t('common.error')}</Text>
+        <Text style={{ fontSize: 14, color: palette.textSecondary, textAlign: 'center' }}>{error}</Text>
       </View>
     );
   }
@@ -368,7 +392,7 @@ const CollarGraphsScreen = () => {
   // Consejos (solo si hay datos reales)
   // -------------------------
   const ultimo = historialDatos.length > 0 ? historialDatos[historialDatos.length - 1] : null;
-  const consejoTemp = ultimo ? consejoRapidoTemperatura(ultimo.tempMascota) : 'Esperando lecturas...';
+  const consejoTemp = ultimo ? consejoRapidoTemperatura(ultimo.tempMascota) : t('collarGraphs.connection.waiting_readings_short');
   const consejoAct = ultimo ? consejoRapidoActividad(ultimo.sonido) : '';
 
   const promTempMascota =
@@ -383,38 +407,42 @@ const CollarGraphsScreen = () => {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#f8f9fa' }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      style={{ flex: 1, backgroundColor: palette.background }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[palette.primary]} tintColor={palette.primary} />}
       showsVerticalScrollIndicator={false}
     >
-      <Container>
+      <Container isDark={isDark}>
         {/* Estado de conexión */}
-        <InfoSection style={{ borderLeftWidth: 6, borderLeftColor: conectado ? '#28a745' : '#dc3545' }}>
-          <SectionTitle>Estado del collar</SectionTitle>
-          <Text style={{ fontSize: 13, color: '#111827' }}>
-            {conectado ? 'Conectado (lecturas en tiempo real)' : 'Sin conexión (no se guardan lecturas)'}
+        <InfoSection isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: conectado ? '#28a745' : '#dc3545' }}>
+          <SectionTitle isDark={isDark}>{t('collarGraphs.sections.collar_status')}</SectionTitle>
+          <Text style={{ fontSize: 13, color: palette.textPrimary }}>
+            {conectado ? t('collarGraphs.connection.connected') : t('collarGraphs.connection.disconnected')}
           </Text>
           {!!ultimaLectura && (
-            <Text style={{ marginTop: 6, fontSize: 12, color: '#6c757d' }}>
-              Última lectura: {ultimaLectura}
+            <Text style={{ marginTop: 6, fontSize: 12, color: palette.textSecondary }}>
+              {t('collar.labels.last_update')}: {ultimaLectura}
             </Text>
           )}
         </InfoSection>
 
         {/* Consejos */}
-        <InfoSection style={{ borderLeftWidth: 6, borderLeftColor: '#42a8a1' }}>
-          <SectionTitle>Consejos rápidos</SectionTitle>
+        <InfoSection isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: '#42a8a1' }}>
+          <SectionTitle isDark={isDark}>{t('collarGraphs.sections.quick_tips')}</SectionTitle>
 
-          <Text style={{ fontSize: 12, color: '#6c757d', marginBottom: 6 }}>Temperatura</Text>
-          <Text style={{ fontSize: 13, color: '#111827', lineHeight: 18 }}>
-            {conectado ? consejoTemp : 'Cuando el collar se conecte, aquí verás recomendaciones según lecturas reales.'}
+          <Text style={{ fontSize: 12, color: palette.textSecondary, marginBottom: 6 }}>
+            {t('collarGraphs.sections.temperature')}
+          </Text>
+          <Text style={{ fontSize: 13, color: palette.textPrimary, lineHeight: 18 }}>
+            {conectado ? consejoTemp : t('collarGraphs.connection.connected_tip_placeholder')}
           </Text>
 
           {!!conectado && !!consejoAct && (
             <>
               <View style={{ height: 10 }} />
-              <Text style={{ fontSize: 12, color: '#6c757d', marginBottom: 6 }}>Actividad</Text>
-              <Text style={{ fontSize: 13, color: '#111827', lineHeight: 18 }}>
+              <Text style={{ fontSize: 12, color: palette.textSecondary, marginBottom: 6 }}>
+                {t('collarGraphs.sections.activity')}
+              </Text>
+              <Text style={{ fontSize: 13, color: palette.textPrimary, lineHeight: 18 }}>
                 {consejoAct}
               </Text>
             </>
@@ -422,15 +450,15 @@ const CollarGraphsScreen = () => {
         </InfoSection>
 
         {/* TEMPERATURA (CARRUSEL) */}
-        <InfoSection style={{ borderLeftWidth: 6, borderLeftColor: '#dc3545' }}>
+        <InfoSection isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: '#dc3545' }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <SectionTitle>Temperatura</SectionTitle>
-            <Text style={{ color: '#111827', fontSize: 12, fontWeight: '800' }}>
+            <SectionTitle isDark={isDark}>{t('collarGraphs.sections.temperature')}</SectionTitle>
+            <Text style={{ color: palette.textPrimary, fontSize: 12, fontWeight: '800' }}>
               {tempSlideIndex + 1}/3
             </Text>
           </View>
-          <Text style={{ marginTop: 2, fontSize: 12, color: '#6c757d' }}>
-            Desliza para cambiar de gráfico.
+          <Text style={{ marginTop: 2, fontSize: 12, color: palette.textSecondary }}>
+            {t('collarGraphs.sections.swipe_hint')}
           </Text>
         </InfoSection>
 
@@ -443,7 +471,7 @@ const CollarGraphsScreen = () => {
             <View key="temp1">
               <SimpleLineChart
                 data={historialDatos}
-                title="Temperatura corporal"
+                title={t('collarGraphs.charts.body_temperature')}
                 color="#dc3545"
                 dataKey="tempMascota"
                 valueType="temp"
@@ -453,7 +481,7 @@ const CollarGraphsScreen = () => {
             <View key="temp2">
               <SimpleBarChart
                 data={historialDatos}
-                title="Temperatura del ambiente"
+                title={t('collarGraphs.charts.environment_temperature')}
                 color="#17a2b8"
                 dataKey="tempAmbiente"
                 valueType="temp"
@@ -463,7 +491,7 @@ const CollarGraphsScreen = () => {
             <View key="temp3">
               <SimpleLineChart
                 data={historialDatos}
-                title="Diferencia corporal vs ambiente"
+                title={t('collarGraphs.charts.body_vs_environment_difference')}
                 color="#fd7e14"
                 dataKey="diferencia"
                 valueType="diff"
@@ -473,11 +501,11 @@ const CollarGraphsScreen = () => {
         </View>
 
         {/* ACTIVIDAD */}
-        <InfoSection style={{ borderLeftWidth: 6, borderLeftColor: '#6f42c1' }}>
-          <SectionTitle>Actividad (estimada)</SectionTitle>
+        <InfoSection isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: '#6f42c1' }}>
+          <SectionTitle isDark={isDark}>{t('collar.metrics.activity_estimated')}</SectionTitle>
           <SimpleBarChart
             data={historialDatos}
-            title="Nivel de actividad por sonido"
+            title={t('collarGraphs.charts.activity_by_sound')}
             color="#6f42c1"
             dataKey="sonido"
             valueType="sound"
@@ -486,56 +514,78 @@ const CollarGraphsScreen = () => {
 
         {/* RESUMEN (solo si está conectado y hay datos) */}
         {conectado && historialDatos.length > 0 && (
-          <InfoSection style={{ borderLeftWidth: 6, borderLeftColor: '#42a8a1' }}>
-            <SectionTitle>Resumen</SectionTitle>
+          <InfoSection isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: '#42a8a1' }}>
+            <SectionTitle isDark={isDark}>{t('collarGraphs.sections.summary')}</SectionTitle>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-              <View style={{ width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 14, alignItems: 'center', elevation: 2 }}>
+              <View
+                style={{
+                  width: '48%',
+                  backgroundColor: palette.card,
+                  padding: 14,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  elevation: 2,
+                }}
+              >
                 <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#dc3545' }}>
                   {redondear(promTempMascota, 1).toFixed(1)}°C
                 </Text>
-                <Text style={{ fontSize: 12, color: '#6c757d', textAlign: 'center' }}>Temp. prom.</Text>
+                <Text style={{ fontSize: 12, color: palette.textSecondary, textAlign: 'center' }}>
+                  {t('collarGraphs.summary.avg_temp')}
+                </Text>
               </View>
 
-              <View style={{ width: '48%', backgroundColor: '#fff', padding: 14, borderRadius: 14, alignItems: 'center', elevation: 2 }}>
+              <View
+                style={{
+                  width: '48%',
+                  backgroundColor: palette.card,
+                  padding: 14,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  elevation: 2,
+                }}
+              >
                 <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#6f42c1' }}>
                   {Math.round(promSonido)}%
                 </Text>
-                <Text style={{ fontSize: 12, color: '#6c757d', textAlign: 'center' }}>Actividad prom.</Text>
+                <Text style={{ fontSize: 12, color: palette.textSecondary, textAlign: 'center' }}>
+                  {t('collarGraphs.summary.avg_activity')}
+                </Text>
               </View>
             </View>
           </InfoSection>
         )}
 
         {/* HISTORIAL DETALLADO: solo si conectado */}
-        <HistoryContainer style={{ borderLeftWidth: 6, borderLeftColor: '#111827' }}>
-          <ChartTitle>Registros detallados</ChartTitle>
+        <HistoryContainer isDark={isDark} style={{ borderLeftWidth: 6, borderLeftColor: palette.textPrimary }}>
+          <ChartTitle isDark={isDark}>{t('collarGraphs.sections.detailed_records')}</ChartTitle>
 
           {!conectado ? (
-            <Text style={{ textAlign: 'center', color: '#6c757d', padding: 18, fontSize: 13 }}>
-              Sin conexión. No se generan registros para evitar datos falsos.
+            <Text style={{ textAlign: 'center', color: palette.textSecondary, padding: 18, fontSize: 13 }}>
+              {t('collarGraphs.connection.no_records_offline')}
             </Text>
           ) : (
             <ScrollView style={{ maxHeight: 290 }} showsVerticalScrollIndicator nestedScrollEnabled>
               {historialDatos.length > 0 ? (
                 historialDatos.slice().reverse().map((item, index) => (
-                  <HistoryItem key={index}>
+                  <HistoryItem isDark={isDark} key={index}>
                     <View style={{ flex: 1 }}>
-                      <HistoryTime>{item.tiempo}</HistoryTime>
-                      <Text style={{ fontSize: 11, color: '#6c757d' }}>{item.timestamp}</Text>
+                      <HistoryTime isDark={isDark}>{item.tiempo}</HistoryTime>
+                      <Text style={{ fontSize: 11, color: palette.textSecondary }}>{item.timestamp}</Text>
                     </View>
                     <View style={{ flex: 2 }}>
-                      <HistoryData style={{ fontSize: 13 }}>
-                        🌡️ {redondear(item.tempMascota, 1).toFixed(1)}°C | 🏠 {redondear(item.tempAmbiente, 1).toFixed(1)}°C
+                      <HistoryData isDark={isDark} style={{ fontSize: 13 }}>
+                        {t('collarGraphs.records.body_temp')} {redondear(item.tempMascota, 1).toFixed(1)}°C | {t('collarGraphs.records.env_temp')} {redondear(item.tempAmbiente, 1).toFixed(1)}°C
                       </HistoryData>
-                      <HistoryData style={{ fontSize: 13 }}>
-                        🔊 {Math.round(item.sonido)}% - {item.actividad}
+                      <HistoryData isDark={isDark} style={{ fontSize: 13 }}>
+                        {t('collarGraphs.records.sound')} {Math.round(item.sonido)}% - {item.actividad}
                       </HistoryData>
                     </View>
                   </HistoryItem>
                 ))
               ) : (
-                <Text style={{ textAlign: 'center', color: '#6c757d', padding: 20, fontSize: 14 }}>
-                  No hay registros disponibles
+                <Text style={{ textAlign: 'center', color: palette.textSecondary, padding: 20, fontSize: 14 }}>
+                  {t('collarGraphs.empty.no_records_available')}
                 </Text>
               )}
             </ScrollView>

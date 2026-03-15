@@ -1,19 +1,22 @@
-// App.js
 import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppNavigator from './src/navigation/AppNavigator';
-import { SettingsProvider } from './src/context/SettingsContext';
+import { SettingsProvider, useSettings } from './src/context/SettingsContext';
 import { AuthProvider } from './src/context/AuthContext';
 import './src/config/i18n';
 import { clearCacheOnFirstInstall } from './src/utils/clearCacheOnFirstInstall';
-
 import { BackHandler } from 'react-native';
 
-// ✅ Polyfill
 if (BackHandler && typeof BackHandler.removeEventListener !== 'function') {
   BackHandler.removeEventListener = () => {};
 }
+
+const ThemedStatusBar = () => {
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+};
 
 const App = () => {
   useEffect(() => {
@@ -24,7 +27,7 @@ const App = () => {
     <SafeAreaProvider>
       <AuthProvider>
         <SettingsProvider>
-          <StatusBar style="auto" />
+          <ThemedStatusBar />
           <AppNavigator />
         </SettingsProvider>
       </AuthProvider>

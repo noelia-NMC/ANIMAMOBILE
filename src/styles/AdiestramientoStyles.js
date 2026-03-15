@@ -8,9 +8,32 @@ const { width: screenWidth } = Dimensions.get('window');
 const CARD_WIDTH = screenWidth * 0.8;
 const CARD_ASPECT_RATIO = 1.4;
 
+const colors = {
+  primary: '#42a8a1',
+  background: '#f4f8f7',
+  surface: '#ffffff',
+  textPrimary: '#333333',
+  textSecondary: '#555555',
+  title: '#3a504f',
+  border: '#f0f0f0',
+  muted: '#cccccc',
+  proTipBg: '#e8f6f5',
+  proTipText: '#2b615d',
+
+  darkBackground: '#0f172a',
+  darkSurface: '#1e293b',
+  darkTextPrimary: '#f1f5f9',
+  darkTextSecondary: '#cbd5e1',
+  darkTitle: '#f1f5f9',
+  darkBorder: '#334155',
+  darkMuted: '#64748b',
+  darkProTipBg: '#16313a',
+  darkProTipText: '#c7f9f5',
+};
+
 export const Container = styled.View`
   flex: 1;
-  background-color: #f4f8f7;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkBackground : colors.background)};
 `;
 
 export const CenteredContainer = styled.View`
@@ -18,7 +41,7 @@ export const CenteredContainer = styled.View`
   justify-content: center;
   align-items: center;
   padding: 20px;
-  background-color: #f4f8f7;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkBackground : colors.background)};
 `;
 
 export const Header = styled.View`
@@ -26,9 +49,9 @@ export const Header = styled.View`
   padding-top: 30px;
   flex-direction: row;
   align-items: center;
-  background-color: #fff;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-bottom-width: 1px;
-  border-bottom-color: #eee;
+  border-bottom-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : '#eee')};
 `;
 
 export const BackButton = styled.TouchableOpacity`
@@ -38,7 +61,7 @@ export const BackButton = styled.TouchableOpacity`
 export const HeaderTitle = styled.Text`
   font-size: 22px;
   font-weight: bold;
-  color: #333;
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
 `;
 
 export const Content = styled.ScrollView.attrs({
@@ -51,14 +74,13 @@ export const Content = styled.ScrollView.attrs({
 export const SectionTitle = styled.Text`
   font-size: 19px;
   font-weight: 700;
-  color: #3a504f;
+  color: ${({ $isDark }) => ($isDark ? colors.darkTitle : colors.title)};
   margin-left: 20px;
   margin-top: 30px;
   margin-bottom: 20px;
   align-self: flex-start;
 `;
 
-// --- Carousel de Consejos ---
 export const CarouselContainer = styled.ScrollView.attrs({
   horizontal: true,
   showsHorizontalScrollIndicator: false,
@@ -82,7 +104,7 @@ export const CardContainer = styled.View`
   border-radius: 20px;
   overflow: hidden;
   margin-horizontal: 7.5px;
-  background-color: #fff;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   elevation: 6;
 `;
 
@@ -134,18 +156,17 @@ export const PaginationDot = styled.View`
   margin: 0 5px;
 `;
 
-// --- Acordeón ---
 export const AccordionContainer = styled.View`
   margin-horizontal: 20px;
 `;
 
 export const AccordionItem = styled.View`
-  background-color: #fff;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-radius: 12px;
   margin-bottom: 12px;
   overflow: hidden;
   elevation: 2;
-  border: 1px solid #f0f0f0;
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const AccordionHeader = styled.TouchableOpacity`
@@ -153,13 +174,13 @@ export const AccordionHeader = styled.TouchableOpacity`
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  background-color: #fff;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
 `;
 
 export const AccordionTitle = styled.Text`
   font-size: 15px;
   font-weight: 600;
-  color: #333;
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   flex: 1;
   margin-left: 15px;
 `;
@@ -171,7 +192,7 @@ export const AccordionBody = styled.View`
 export const ProTipContainer = styled.View`
   flex-direction: row;
   align-items: center;
-  background-color: #e8f6f5;
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkProTipBg : colors.proTipBg)};
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 20px;
@@ -180,7 +201,7 @@ export const ProTipContainer = styled.View`
 export const ProTipText = styled.Text`
   flex: 1;
   font-size: 13px;
-  color: #2b615d;
+  color: ${({ $isDark }) => ($isDark ? colors.darkProTipText : colors.proTipText)};
   line-height: 18px;
   margin-left: 10px;
 `;
@@ -209,7 +230,7 @@ export const StepNumberText = styled.Text`
 
 export const StepText = styled.Text`
   font-size: 14px;
-  color: #555;
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   line-height: 21px;
   flex: 1;
 `;

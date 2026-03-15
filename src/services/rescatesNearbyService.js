@@ -1,22 +1,18 @@
-// src/services/rescatesNearbyService.js
-
 import * as Notifications from 'expo-notifications';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ref, onValue } from 'firebase/database';
+import { ref, query, orderByChild, startAt, onChildAdded, off } from 'firebase/database';
 import { db } from '../config/firebaseConfig';
 import { upsertNotificationToInbox } from './notificationInboxService';
+import { getMiPerfilUsuario } from './userService';
 
 const SETTINGS_KEY = 'app_settings';
-
-// canal android (no choca con eventos)
-const ANDROID_CHANNEL_ID = 'rescates';
-
-// radio km (puedes cambiar a 2.5)
-const DEFAULT_RADIUS_KM = 2.5;
-
-// para no notificar lo mismo 100 veces
 const LAST_SEEN_KEY = '@anima_rescates_last_seen_v1';
+const ANDROID_CHANNEL_ID = 'rescates';
+const DEFAULT_RADIUS_KM = 2;
+
+let rescatesQueryRef = null;
+let isRunning = false;
 
 const safeParse = (raw, fallback) => {
   try {
@@ -28,14 +24,16 @@ const safeParse = (raw, fallback) => {
 
 const haversineKm = (lat1, lon1, lat2, lon2) => {
   const R = 6371;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) *
-      Math.cos(lat2 * Math.PI / 180) *
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
+
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
@@ -64,158 +62,153 @@ const ensureAndroidChannel = async () => {
       sound: 'default',
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
-  } catch (e) {
-    // no pasa nada si falla
-  }
+  } catch {}
 };
 
-class RescatesNearbyService {
-  static _unsubscribe = null;
-  static _running = false;
+const getUserCoords = async () => {
+  const loc = await Location.getCurrentPositionAsync({
+    accuracy: Location.Accuracy.High,
+    timeout: 15000,
+  });
 
-  // Inicia el watcher (foreground)
-  static async start({ radiusKm = DEFAULT_RADIUS_KM } = {}) {
-    if (this._running) return () => this.stop();
-    this._running = true;
+  return {
+    latitude: loc.coords.latitude,
+    longitude: loc.coords.longitude,
+  };
+};
 
-    // 1) Checar setting
-    const settings = await getSettings();
-    const enabled = settings?.notifications?.rescates === true;
+const shouldNotifyRescate = (rescate) => {
+  if (!rescate) return false;
+  if (rescate.activo === false) return false;
+  if (String(rescate.estado || '').toLowerCase() !== 'pendiente') return false;
+  if (!rescate.ubicacion) return false;
 
-    if (!enabled) {
-      this._running = false;
-      return () => {};
-    }
+  const lat = rescate?.ubicacion?.lat;
+  const lng = rescate?.ubicacion?.lng;
 
-    // 2) Permisos de ubicación
-    const locPerm = await Location.getForegroundPermissionsAsync();
-    if (locPerm.status !== 'granted') {
-      this._running = false;
-      return () => {};
-    }
+  if (typeof lat !== 'number' || typeof lng !== 'number') return false;
+  return true;
+};
 
-    // 3) Ubicación actual
-    let userCoords = null;
+const RescatesNearbyService = {
+  async start({ radiusKm = DEFAULT_RADIUS_KM } = {}) {
+    if (isRunning) return () => this.stop();
+    isRunning = true;
+
     try {
-      const pos = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-        timeout: 15000,
-      });
-      userCoords = pos.coords;
-    } catch (e) {
-      this._running = false;
-      return () => {};
-    }
+      const settings = await getSettings();
+      const enabled = settings?.notifications?.rescates === true;
 
-    // 4) Canal Android
-    await ensureAndroidChannel();
+      if (!enabled) {
+        isRunning = false;
+        return () => {};
+      }
 
-    // 5) Estado anti-duplicados (last seen)
-    const lastSeen = await getLastSeenMap();
+      const locPerm = await Location.getForegroundPermissionsAsync();
+      if (locPerm.status !== 'granted') {
+        isRunning = false;
+        return () => {};
+      }
 
-    // 6) Listener Firebase
-    const rescatesRef = ref(db, 'rescates');
-    this._unsubscribe = onValue(
-      rescatesRef,
-      async (snapshot) => {
+      await ensureAndroidChannel();
+
+      const userCoords = await getUserCoords();
+      const lastSeen = await getLastSeenMap();
+
+      let myId = null;
+      try {
+        const perfil = await getMiPerfilUsuario();
+        myId = perfil?.id ?? null;
+      } catch {}
+
+      const since = Date.now();
+      const rescatesRef = ref(db, 'rescates');
+      rescatesQueryRef = query(rescatesRef, orderByChild('fecha'), startAt(since));
+
+      onChildAdded(rescatesQueryRef, async (snap) => {
         try {
-          const data = snapshot.val();
-          if (!data || !userCoords) return;
+          if (!isRunning) return;
 
-          // Re-leer setting cada vez (por si apagan el switch sin reiniciar la app)
-          const s = await getSettings();
-          const isOn = s?.notifications?.rescates === true;
+          const currentSettings = await getSettings();
+          const isOn = currentSettings?.notifications?.rescates === true;
           if (!isOn) return;
 
-          // Recalcular ubicación cada cierto tiempo? (simple: usamos la inicial)
-          // Si quieres “live”, luego lo mejoramos con watchPositionAsync.
+          const rescateId = snap.key;
+          const rescate = snap.val();
 
-          const entries = Object.entries(data);
+          if (!shouldNotifyRescate(rescate)) return;
+          if (lastSeen[rescateId]) return;
 
-          for (const [id, rescate] of entries) {
-            // Solo rescates pendientes/activos
-            if (!rescate) continue;
-            if (rescate.activo === false) continue;
-            if (rescate.estado !== 'pendiente') continue;
-
-            const lat = rescate?.ubicacion?.lat;
-            const lng = rescate?.ubicacion?.lng;
-            if (typeof lat !== 'number' || typeof lng !== 'number') continue;
-
-            // Anti-duplicado por id
-            if (lastSeen[id]) continue;
-
-            const distKm = haversineKm(
-              userCoords.latitude,
-              userCoords.longitude,
-              lat,
-              lng
-            );
-
-            if (distKm <= radiusKm) {
-              const shortDesc =
-                (rescate.descripcion || '').trim().slice(0, 80) || 'Un animal necesita ayuda';
-
-              const title = '🆘 Rescate cerca de ti';
-              const body = `${shortDesc}${shortDesc.length >= 80 ? '...' : ''} • 📍 ${distKm.toFixed(
-                1
-              )} km`;
-
-              // Notificación local
-              const notifContent = {
-                title,
-                body,
-                data: {
-                  tipo: 'rescate',
-                  rescateId: String(id),
-                  screen: 'RescatesMain',
-                  distanciaKm: distKm,
-                  ubicacion: { lat, lng },
-                },
-                sound: 'default',
-                android: { channelId: ANDROID_CHANNEL_ID, priority: 'max' },
-              };
-
-              await Notifications.presentNotificationAsync(notifContent);
-
-              // Guardar en bandeja
-              await upsertNotificationToInbox({
-                externalId: `rescate:${String(id)}`,
-                title,
-                body,
-                data: notifContent.data,
-                source: 'received',
-                triggerDate: new Date().toISOString(),
-              });
-
-              // Marcar como visto para no repetir
-              lastSeen[id] = new Date().toISOString();
-              await setLastSeenMap(lastSeen);
-            } else {
-              // aunque esté lejos, igual marcamos como visto?
-              // NO. Porque si se mueve el usuario, podría acercarse.
-              // Entonces solo marcamos cuando notificamos.
-            }
+          if (myId != null && String(rescate?.creadorId) === String(myId)) {
+            return;
           }
+
+          const lat = rescate.ubicacion.lat;
+          const lng = rescate.ubicacion.lng;
+
+          const distanciaKm = haversineKm(
+            userCoords.latitude,
+            userCoords.longitude,
+            lat,
+            lng
+          );
+
+          if (distanciaKm > radiusKm) return;
+
+          const rawDesc = (rescate.descripcion || '').trim() || 'Un animal necesita ayuda';
+          const shortDesc = rawDesc.slice(0, 80);
+
+          const title = '🆘 Hay un rescate cerca de ti';
+          const body = `${shortDesc}${rawDesc.length > 80 ? '...' : ''} • ${distanciaKm.toFixed(1)} km`;
+
+          const content = {
+            title,
+            body,
+            data: {
+              screen: 'RescatesMain',
+              rescateId: String(rescateId),
+              ubicacion: rescate?.ubicacion || null,
+              distanciaKm,
+              tipo: 'rescate',
+            },
+            sound: 'default',
+            android: { channelId: ANDROID_CHANNEL_ID, priority: 'max' },
+          };
+
+          await Notifications.presentNotificationAsync(content);
+
+          await upsertNotificationToInbox({
+            externalId: `rescate:${String(rescateId)}`,
+            title: content.title,
+            body: content.body,
+            data: content.data,
+            source: 'received',
+            triggerDate: new Date().toISOString(),
+          });
+
+          lastSeen[rescateId] = new Date().toISOString();
+          await setLastSeenMap(lastSeen);
         } catch (e) {
           console.log('❌ Error en watcher rescates:', e);
         }
-      },
-      (error) => {
-        console.log('❌ Error escuchando rescates (Firebase):', error);
-      }
-    );
+      });
+    } catch (e) {
+      console.log('❌ Error iniciando RescatesNearbyService:', e);
+      isRunning = false;
+    }
 
     return () => this.stop();
-  }
+  },
 
-  static stop() {
-    try {
-      if (typeof this._unsubscribe === 'function') this._unsubscribe();
-    } catch {}
-    this._unsubscribe = null;
-    this._running = false;
-  }
-}
+  stop() {
+    isRunning = false;
+    if (rescatesQueryRef) {
+      try {
+        off(rescatesQueryRef);
+      } catch {}
+    }
+    rescatesQueryRef = null;
+  },
+};
 
 export default RescatesNearbyService;

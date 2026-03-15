@@ -1,164 +1,275 @@
-// src/styles/ReportesStyles.js
-
 import styled from 'styled-components/native';
-import { LinearGradient } from 'expo-linear-gradient'; // Aunque no se use aquí, es bueno mantenerlo si lo necesitas en otros estilos del mismo dominio.
 
-const colors = {
+const lightColors = {
   primary: '#42a8a1',
+  primaryDark: '#2f8f89',
+  primarySoft: '#e8f7f6',
+  secondary: '#0f172a',
   background: '#f4f7f9',
   surface: '#ffffff',
+  surfaceSecondary: '#f8fafc',
+  border: '#e5e7eb',
   textPrimary: '#1f2937',
   textSecondary: '#6b7280',
-  textTertiary: '#9ca3af',
-  border: '#e5e7eb',
-  shadow: 'rgba(0, 0, 0, 0.05)',
-  link: '#3b82f6',
+  textLight: '#9ca3af',
+  danger: '#ef4444',
+  success: '#10b981',
 };
 
-export const Container = styled.View`
+const darkColors = {
+  primary: '#42a8a1',
+  primaryDark: '#5dc1b9',
+  primarySoft: '#163836',
+  secondary: '#e5e7eb',
+  background: '#0f172a',
+  surface: '#1e293b',
+  surfaceSecondary: '#111827',
+  border: '#334155',
+  textPrimary: '#f8fafc',
+  textSecondary: '#cbd5e1',
+  textLight: '#94a3b8',
+  danger: '#ef4444',
+  success: '#10b981',
+};
+
+export const colors = lightColors;
+
+export const getReportesColors = (isDarkMode = false) =>
+  isDarkMode ? darkColors : lightColors;
+
+export const Container = styled.SafeAreaView`
   flex: 1;
-  background-color: ${colors.background};
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).background};
 `;
 
-export const CenteredContainer = styled.View`
-  flex: 1;
-  justify-content: center;
-  align-items: center;
-  background-color: ${colors.background};
-`;
+export const ScrollContainer = styled.ScrollView.attrs(() => ({
+  showsVerticalScrollIndicator: false,
+  contentContainerStyle: {
+    padding: 16,
+    paddingBottom: 36,
+  },
+}))``;
 
 export const Header = styled.View`
   flex-direction: row;
   align-items: center;
-  padding: 20px;
-  padding-top: 30px;
-  background-color: ${colors.surface};
+  padding: 16px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).surface};
   border-bottom-width: 1px;
-  border-bottom-color: ${colors.border};
+  border-bottom-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).border};
 `;
 
 export const BackButton = styled.TouchableOpacity`
-  margin-right: 16px;
+  width: 42px;
+  height: 42px;
+  border-radius: 21px;
+  align-items: center;
+  justify-content: center;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).primarySoft};
+  margin-right: 12px;
+`;
+
+export const HeaderTextBox = styled.View`
+  flex: 1;
 `;
 
 export const HeaderTitle = styled.Text`
   font-size: 22px;
-  font-weight: bold;
-  color: ${colors.textPrimary};
+  font-weight: 800;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
 `;
 
-export const ScrollContainer = styled.ScrollView.attrs({
-  contentContainerStyle: {
-    padding: 20,
-    gap: 20,
-  }
-})`
-  flex: 1;
+export const HeaderSubtitle = styled.Text`
+  font-size: 13px;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textSecondary};
+  margin-top: 2px;
 `;
 
-export const InfoCard = styled.View`
-  background-color: ${colors.surface};
-  border-radius: 16px;
-  elevation: 3;
-  shadow-color: ${colors.shadow};
-  shadow-offset: 0px 4px;
-  shadow-opacity: 1;
-  shadow-radius: 10px;
-  overflow: hidden;
-`;
-
-export const CardHeader = styled.View`
-  padding: 20px;
-  flex-direction: row;
-  align-items: center;
-  gap: 16px;
+export const Card = styled.View`
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).surface};
+  border-radius: 18px;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-width: 1px;
+  border-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).border};
 `;
 
 export const CardTitle = styled.Text`
-  font-size: 18px;
-  font-weight: 600;
-  color: ${colors.textPrimary};
-  margin-bottom: 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
+  margin-bottom: 8px;
 `;
 
-export const CardSubtitle = styled.Text`
-  font-size: 14px;
-  color: ${colors.textSecondary};
-  flex-shrink: 1;
+export const CardDescription = styled.Text`
+  font-size: 13px;
+  line-height: 20px;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textSecondary};
 `;
 
-export const CardContent = styled.View`
-  padding: 10px;
-  padding-top: 0;
+export const SectionTitle = styled.Text`
+  font-size: 15px;
+  font-weight: 800;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
+  margin-bottom: 12px;
 `;
 
-// --- NUEVOS ESTILOS PARA EL SELECTOR DE FECHAS ---
-export const DateSelectorRow = styled.View`
+export const OptionGrid = styled.View`
   flex-direction: row;
+  flex-wrap: wrap;
   justify-content: space-between;
-  padding: 10px 15px;
-  border-top-width: 1px;
-  border-top-color: ${colors.border};
-  border-bottom-width: 1px;
-  border-bottom-color: ${colors.border};
 `;
 
-export const DateContainer = styled.View`
-  flex: 1;
-  align-items: center;
+export const OptionCard = styled.TouchableOpacity`
+  width: 48.5%;
+  background-color: ${({ selected, isDarkMode }) => {
+    const c = getReportesColors(isDarkMode);
+    return selected ? c.primarySoft : c.surface;
+  }};
+  border-width: 1.5px;
+  border-color: ${({ selected, isDarkMode }) => {
+    const c = getReportesColors(isDarkMode);
+    return selected ? c.primary : c.border;
+  }};
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 10px;
 `;
 
-export const DateLabel = styled.Text`
-  font-size: 12px;
-  color: ${colors.textTertiary};
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  font-weight: 600;
-`;
-
-export const DateButton = styled.TouchableOpacity`
-  flex-direction: row;
-  align-items: center;
-  background-color: ${colors.background};
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid ${colors.border};
-`;
-
-export const DateText = styled.Text`
-  font-size: 14px;
-  color: ${colors.textPrimary};
-  margin-left: 8px;
-  font-weight: 500;
-`;
-
-// --------------------------------------------------
-
-export const OptionButton = styled.TouchableOpacity`
-  flex-direction: row;
-  align-items: center;
-  padding: 15px;
-  border-radius: 10px;
-`;
-
-export const OptionIcon = styled.View`
-  width: 40px;
-  height: 40px;
-  border-radius: 20px;
-  background-color: #f3f4f6;
-  justify-content: center;
-  align-items: center;
-  margin-right: 15px;
+export const OptionTitle = styled.Text`
+  font-size: 15px;
+  font-weight: 800;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
+  margin-top: 8px;
 `;
 
 export const OptionText = styled.Text`
-  font-size: 16px;
-  font-weight: 500;
-  color: ${colors.textPrimary};
+  font-size: 12px;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textSecondary};
+  margin-top: 4px;
+  line-height: 18px;
+`;
+
+export const Label = styled.Text`
+  font-size: 13px;
+  font-weight: 700;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
+  margin-bottom: 8px;
+`;
+
+export const PickerBox = styled.View`
+  border-width: 1px;
+  border-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).border};
+  border-radius: 14px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).surfaceSecondary};
+  overflow: hidden;
+  margin-bottom: 14px;
+`;
+
+export const DateRow = styled.View`
+  flex-direction: row;
+  justify-content: space-between;
+`;
+
+export const DateCol = styled.View`
+  width: 48.5%;
+`;
+
+export const DateButton = styled.TouchableOpacity`
+  border-width: 1px;
+  border-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).border};
+  border-radius: 14px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).surfaceSecondary};
+  padding: 14px;
+  flex-direction: row;
+  align-items: center;
+`;
+
+export const DateButtonText = styled.Text`
+  margin-left: 8px;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).textPrimary};
+  font-size: 14px;
+  font-weight: 600;
+`;
+
+export const InfoBox = styled.View`
+  margin-top: 10px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).primarySoft};
+  border-radius: 14px;
+  padding: 12px;
+`;
+
+export const InfoText = styled.Text`
+  font-size: 12px;
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).primaryDark};
+  line-height: 18px;
+  font-weight: 600;
+`;
+
+export const ExportButton = styled.TouchableOpacity`
+  background-color: ${({ disabled, isDarkMode }) => {
+    const c = getReportesColors(isDarkMode);
+    return disabled ? c.textLight : c.primary;
+  }};
+  border-radius: 16px;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: row;
+  margin-top: 10px;
+`;
+
+export const ExportButtonText = styled.Text`
+  color: white;
+  font-size: 15px;
+  font-weight: 800;
+  margin-left: 8px;
+`;
+
+export const RowBetween = styled.View`
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+`;
+
+export const SmallBadge = styled.View`
+  padding: 6px 10px;
+  border-radius: 999px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).primarySoft};
+`;
+
+export const SmallBadgeText = styled.Text`
+  color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).primaryDark};
+  font-size: 11px;
+  font-weight: 800;
 `;
 
 export const Separator = styled.View`
   height: 1px;
-  background-color: ${colors.border};
-  margin: 0 10px;
+  background-color: ${({ isDarkMode }) =>
+    getReportesColors(isDarkMode).border};
+  margin: 12px 0;
 `;

@@ -1,5 +1,4 @@
 // src/services/notificationService.js
-
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,7 +7,6 @@ import { upsertNotificationToInbox } from './notificationInboxService';
 const STORAGE_KEY_EVENT_NOTIFS = '@anima_event_notifications_v1';
 const ANDROID_CHANNEL_ID = 'eventos';
 
-// ✅ helper: YYYY-MM-DD LOCAL (NO UTC)
 const toLocalYMD = (dateLike) => {
   const d = dateLike instanceof Date ? dateLike : new Date(dateLike);
   if (isNaN(d.getTime())) return null;
@@ -63,7 +61,6 @@ class NotificationService {
     }
   }
 
-  // ✅ Listeners: solo sirven cuando app está viva (foreground)
   static configurarListenersNotificaciones(navigation) {
     const subReceived = Notifications.addNotificationReceivedListener(async (notification) => {
       try {
@@ -71,6 +68,8 @@ class NotificationService {
         const title = content?.title || 'Notificación';
         const body = content?.body || '';
         const data = content?.data || {};
+
+        if (data?.type === 'collar') return;
 
         const eventoId = data?.eventoId ? String(data.eventoId) : null;
         const externalId = eventoId ? `evento:${eventoId}` : null;
@@ -95,6 +94,8 @@ class NotificationService {
         const body = content?.body || '';
         const data = content?.data || {};
 
+        if (data?.type === 'collar') return;
+
         const eventoId = data?.eventoId ? String(data.eventoId) : null;
         const externalId = eventoId ? `evento:${eventoId}` : null;
 
@@ -107,8 +108,19 @@ class NotificationService {
           triggerDate: data?.fechaEventoTs || data?.fechaEvento || null,
         });
 
-        // opcional:
-        // if (data.screen === 'Eventos') navigation.navigate('Eventos');
+        if (data?.screen === 'Eventos') {
+          if (navigation?.isReady?.()) {
+            navigation.navigate('Eventos');
+          }
+        }
+
+        if (data?.screen === 'RescatesMain') {
+          if (navigation?.isReady?.()) {
+            navigation.navigate('RescatesMain', {
+              focusRescateId: data?.rescateId || null,
+            });
+          }
+        }
       } catch (e) {
         console.log('Error guardando tapped en inbox:', e);
       }
@@ -120,7 +132,6 @@ class NotificationService {
     };
   }
 
-  // ====== Helpers map eventoId -> notificationId ======
   static async _getMap() {
     try {
       const raw = await AsyncStorage.getItem(STORAGE_KEY_EVENT_NOTIFS);
@@ -155,7 +166,6 @@ class NotificationService {
     await this._setMap(map);
   }
 
-  // ✅ Programa y GUARDA en inbox
   static async programarNotificacionEvento({
     eventoId,
     titulo,
@@ -184,12 +194,15 @@ class NotificationService {
     const whenText = minutosAntes === 0 ? 'Ahora' : `En ${minutosAntes} min`;
     const body = `🗓️ ${titulo} (${tipoEvento}) • 🐾 ${mascotaNombre} • ⏰ ${whenText}`;
 
-    const fechaEventoDate = fechaEvento instanceof Date ? fechaEvento : (fechaEvento ? new Date(fechaEvento) : null);
+    const fechaEventoDate =
+      fechaEvento instanceof Date ? fechaEvento : fechaEvento ? new Date(fechaEvento) : null;
+
     const fechaEventoYMD = fechaEventoDate ? toLocalYMD(fechaEventoDate) : null;
-    const fechaEventoTs = fechaEventoDate && !isNaN(fechaEventoDate.getTime()) ? fechaEventoDate.getTime() : null;
+    const fechaEventoTs =
+      fechaEventoDate && !isNaN(fechaEventoDate.getTime()) ? fechaEventoDate.getTime() : null;
 
     const content = {
-      title: '🔔 Recordatorio de evento',
+      title: 'Recordatorio de evento',
       body,
       data: {
         eventoId: String(eventoId),
@@ -197,11 +210,7 @@ class NotificationService {
         titulo,
         tipoEvento,
         mascotaNombre,
-
-        // ✅ mantenemos el antiguo por compatibilidad
         fechaEvento: fechaEventoDate?.toISOString?.() || null,
-
-        // ✅ nuevos (sin romper nada)
         fechaEventoYMD,
         fechaEventoTs,
       },

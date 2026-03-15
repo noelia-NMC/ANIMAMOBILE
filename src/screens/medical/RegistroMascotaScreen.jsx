@@ -1,287 +1,319 @@
-// src/screens/RegistroMascotaScreen.jsx
-
 import React, { useState, useRef } from 'react';
 import {
-    View,
-    Alert,
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Platform,
-    TouchableWithoutFeedback,
-    Keyboard,
-    Pressable
+  View,
+  Alert,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  TouchableWithoutFeedback,
+  Keyboard,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
 import { Ionicons } from '@expo/vector-icons';
 import { registrarPerfilMascota } from '../../services/perfilMascotaService';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
 
-// Estilos
 import {
-    ScreenContainer,
-    HeaderContainer,
-    Title,
-    Subtitle,
-    FormSection,
-    Label,
-    InputContainer,
-    Input,
-    PickerContainer,
-    SpeciesSelector,
-    SpeciesButton,
-    SpeciesText,
-    CollarSection,
-    CollarTitle,
-    CollarInfo,
-    SubmitButton,
-    SubmitButtonGradient,
-    SubmitButtonText,
-    DatePressable
+  ScreenContainer,
+  HeaderContainer,
+  Title,
+  Subtitle,
+  FormSection,
+  Label,
+  InputContainer,
+  Input,
+  PickerContainer,
+  SpeciesSelector,
+  SpeciesButton,
+  SpeciesText,
+  CollarSection,
+  CollarTitle,
+  CollarInfo,
+  SubmitButton,
+  SubmitButtonGradient,
+  SubmitButtonText,
+  DatePressable
 } from '../../styles/RegistroMascotaStyles';
 
 const RegistroMascotaScreen = ({ navigation }) => {
-    const [nombre, setNombre] = useState('');
-    const [especie, setEspecie] = useState('canino');
-    const [raza, setRaza] = useState('');
-    const [fechaNacimiento, setFechaNacimiento] = useState(''); // YYYY-MM-DD
-    const [genero, setGenero] = useState('');
-    const [collarId, setCollarId] = useState('');
-    const [loading, setLoading] = useState(false);
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings?.theme === 'dark';
 
-    // DatePicker
-    const [showDatePicker, setShowDatePicker] = useState(false);
-    const [fechaDate, setFechaDate] = useState(null); // Date object
+  const [nombre, setNombre] = useState('');
+  const [especie, setEspecie] = useState('canino');
+  const [raza, setRaza] = useState('');
+  const [fechaNacimiento, setFechaNacimiento] = useState('');
+  const [genero, setGenero] = useState('');
+  const [collarId, setCollarId] = useState('');
+  const [loading, setLoading] = useState(false);
 
-    const yaNavego = useRef(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [fechaDate, setFechaDate] = useState(null);
 
-    const formatDateYYYYMMDD = (dateObj) => {
-        const y = dateObj.getFullYear();
-        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-        const d = String(dateObj.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
-    };
+  const yaNavego = useRef(false);
 
-    const openDatePicker = () => {
-        Keyboard.dismiss();
-        setShowDatePicker(true);
-    };
+  const formatDateYYYYMMDD = (dateObj) => {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
 
-    const onChangeDate = (event, selectedDate) => {
-        // Android: si cancela, selectedDate viene undefined
-        if (Platform.OS === 'android') {
-            setShowDatePicker(false);
-        }
+  const openDatePicker = () => {
+    Keyboard.dismiss();
+    setShowDatePicker(true);
+  };
 
-        if (!selectedDate) return;
+  const onChangeDate = (event, selectedDate) => {
+    if (Platform.OS === 'android') {
+      setShowDatePicker(false);
+    }
 
-        setFechaDate(selectedDate);
-        setFechaNacimiento(formatDateYYYYMMDD(selectedDate));
+    if (!selectedDate) return;
 
-        // iOS: cerramos manualmente con un segundo toque (pero aquí lo cerramos también para simplicidad)
-        if (Platform.OS === 'ios') {
-            setShowDatePicker(false);
-        }
-    };
+    setFechaDate(selectedDate);
+    setFechaNacimiento(formatDateYYYYMMDD(selectedDate));
 
-    const handleRegistro = async () => {
-        if (!nombre.trim() || !especie || !fechaNacimiento.trim() || !genero) {
-            Alert.alert('Campos incompletos', 'Por favor, completa los campos obligatorios.');
-            return;
-        }
+    if (Platform.OS === 'ios') {
+      setShowDatePicker(false);
+    }
+  };
 
-        setLoading(true);
-        try {
-            const datosMascota = {
-                nombre: nombre.trim(),
-                especie,
-                raza: raza.trim(),
-                fecha_nacimiento: fechaNacimiento.trim(),
-                genero,
-                collar_id: especie === 'canino' ? collarId.trim() : null
-            };
+  const handleRegistro = async () => {
+    if (!nombre.trim() || !especie || !fechaNacimiento.trim() || !genero) {
+      Alert.alert(
+        t('registroMascota.alerts.incompleteFieldsTitle'),
+        t('registroMascota.alerts.incompleteFieldsMessage')
+      );
+      return;
+    }
 
-            await registrarPerfilMascota(datosMascota);
+    setLoading(true);
+    try {
+      const datosMascota = {
+        nombre: nombre.trim(),
+        especie,
+        raza: raza.trim(),
+        fecha_nacimiento: fechaNacimiento.trim(),
+        genero,
+        collar_id: especie === 'canino' ? collarId.trim() : null
+      };
 
-            Keyboard.dismiss();
+      await registrarPerfilMascota(datosMascota);
 
-            Alert.alert(
-                'Registro completado',
-                `La mascota ${nombre.trim()} fue registrada correctamente en ANIMA.\n\nPuede continuar para ingresar al sistema.`,
-                [
-                    {
-                        text: 'Continuar',
-                        onPress: () => {
-                            if (!yaNavego.current) {
-                                yaNavego.current = true;
-                                navigation.replace('MainDrawer');
-                            }
-                        }
-                    }
-                ]
-            );
+      Keyboard.dismiss();
 
-
-            if (!yaNavego.current) {
+      Alert.alert(
+        t('registroMascota.alerts.registerSuccessTitle'),
+        t('registroMascota.alerts.registerSuccessMessage', { nombre: nombre.trim() }),
+        [
+          {
+            text: t('registroMascota.alerts.continue'),
+            onPress: () => {
+              if (!yaNavego.current) {
                 yaNavego.current = true;
                 navigation.replace('MainDrawer');
+              }
             }
-        } catch (error) {
-            Alert.alert('Error de registro', error?.message || 'No se pudo registrar la mascota.');
-        } finally {
-            setLoading(false);
-        }
-    };
+          }
+        ]
+      );
 
-    return (
-        <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
-        >
-            <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-                <ScreenContainer>
-                    <HeaderContainer>
-                        <Subtitle>Un último paso para empezar a cuidar de tu compañero.</Subtitle>
-                    </HeaderContainer>
+      if (!yaNavego.current) {
+        yaNavego.current = true;
+        navigation.replace('MainDrawer');
+      }
+    } catch (error) {
+      Alert.alert(
+        t('registroMascota.alerts.registerErrorTitle'),
+        error?.message || t('registroMascota.alerts.registerErrorMessage')
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                    <FormSection>
-                        <Label>¿Es un perro o un gato?</Label>
-                        <SpeciesSelector>
-                            <SpeciesButton isActive={especie === 'canino'} onPress={() => setEspecie('canino')}>
-                                <Ionicons
-                                    name="paw"
-                                    size={22}
-                                    color={especie === 'canino' ? '#2d6e68' : '#4b5563'}
-                                />
-                                <SpeciesText isActive={especie === 'canino'}>Perro</SpeciesText>
-                            </SpeciesButton>
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
+    >
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+        <ScreenContainer $isDark={isDark}>
+          <HeaderContainer>
+            <Subtitle $isDark={isDark}>
+              {t('registroMascota.subtitle')}
+            </Subtitle>
+          </HeaderContainer>
 
-                            <SpeciesButton isActive={especie === 'felino'} onPress={() => setEspecie('felino')}>
-                                <Ionicons
-                                    name="logo-octocat"
-                                    size={22}
-                                    color={especie === 'felino' ? '#2d6e68' : '#4b5563'}
-                                />
-                                <SpeciesText isActive={especie === 'felino'}>Gato</SpeciesText>
-                            </SpeciesButton>
-                        </SpeciesSelector>
-                    </FormSection>
+          <FormSection>
+            <Label $isDark={isDark}>{t('registroMascota.speciesQuestion')}</Label>
+            <SpeciesSelector>
+              <SpeciesButton
+                isActive={especie === 'canino'}
+                $isDark={isDark}
+                onPress={() => setEspecie('canino')}
+              >
+                <Ionicons
+                  name="paw"
+                  size={22}
+                  color={especie === 'canino' ? '#2d6e68' : isDark ? '#94a3b8' : '#4b5563'}
+                />
+                <SpeciesText isActive={especie === 'canino'} $isDark={isDark}>
+                  {t('registroMascota.species.dog')}
+                </SpeciesText>
+              </SpeciesButton>
 
-                    <FormSection>
-                        <Label>Nombre de tu mascota</Label>
-                        <InputContainer>
-                            <Ionicons name="paw-outline" size={20} color="#9ca3af" style={{ marginRight: 10 }} />
-                            <Input
-                                placeholder="Ej.: Rocky, Luna…"
-                                value={nombre}
-                                onChangeText={setNombre}
-                                returnKeyType="next"
-                            />
-                        </InputContainer>
-                    </FormSection>
+              <SpeciesButton
+                isActive={especie === 'felino'}
+                $isDark={isDark}
+                onPress={() => setEspecie('felino')}
+              >
+                <Ionicons
+                  name="logo-octocat"
+                  size={22}
+                  color={especie === 'felino' ? '#2d6e68' : isDark ? '#94a3b8' : '#4b5563'}
+                />
+                <SpeciesText isActive={especie === 'felino'} $isDark={isDark}>
+                  {t('registroMascota.species.cat')}
+                </SpeciesText>
+              </SpeciesButton>
+            </SpeciesSelector>
+          </FormSection>
 
-                    <FormSection>
-                        <Label>Raza (opcional)</Label>
-                        <InputContainer>
-                            <Ionicons name="leaf-outline" size={20} color="#9ca3af" style={{ marginRight: 10 }} />
-                            <Input
-                                placeholder="Ej.: Pug, Siamés…"
-                                value={raza}
-                                onChangeText={setRaza}
-                                returnKeyType="next"
-                            />
-                        </InputContainer>
-                    </FormSection>
+          <FormSection>
+            <Label $isDark={isDark}>{t('registroMascota.name')}</Label>
+            <InputContainer $isDark={isDark}>
+              <Ionicons name="paw-outline" size={20} color={isDark ? '#94a3b8' : '#9ca3af'} style={{ marginRight: 10 }} />
+              <Input
+                $isDark={isDark}
+                placeholder={t('registroMascota.namePlaceholder')}
+                value={nombre}
+                onChangeText={setNombre}
+                returnKeyType="next"
+              />
+            </InputContainer>
+          </FormSection>
 
-                    <FormSection>
-                        <Label>Fecha de nacimiento</Label>
+          <FormSection>
+            <Label $isDark={isDark}>{t('registroMascota.breed')}</Label>
+            <InputContainer $isDark={isDark}>
+              <Ionicons name="leaf-outline" size={20} color={isDark ? '#94a3b8' : '#9ca3af'} style={{ marginRight: 10 }} />
+              <Input
+                $isDark={isDark}
+                placeholder={t('registroMascota.breedPlaceholder')}
+                value={raza}
+                onChangeText={setRaza}
+                returnKeyType="next"
+              />
+            </InputContainer>
+          </FormSection>
 
-                        <DatePressable onPress={openDatePicker}>
-                            <InputContainer pointerEvents="none">
-                                <Ionicons
-                                    name="calendar-outline"
-                                    size={20}
-                                    color="#9ca3af"
-                                    style={{ marginRight: 10 }}
-                                />
-                                <Input
-                                    placeholder="Selecciona una fecha"
-                                    value={fechaNacimiento}
-                                    editable={false}
-                                />
-                                <Ionicons name="chevron-down" size={18} color="#9ca3af" />
-                            </InputContainer>
-                        </DatePressable>
+          <FormSection>
+            <Label $isDark={isDark}>{t('registroMascota.birthDate')}</Label>
 
-                        {showDatePicker && (
-                            <View style={{ marginTop: 10 }}>
-                                <DateTimePicker
-                                    value={fechaDate || new Date()}
-                                    mode="date"
-                                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                                    onChange={onChangeDate}
-                                    maximumDate={new Date()}
-                                />
-                            </View>
-                        )}
-                    </FormSection>
+            <DatePressable onPress={openDatePicker}>
+              <InputContainer $isDark={isDark} pointerEvents="none">
+                <Ionicons
+                  name="calendar-outline"
+                  size={20}
+                  color={isDark ? '#94a3b8' : '#9ca3af'}
+                  style={{ marginRight: 10 }}
+                />
+                <Input
+                  $isDark={isDark}
+                  placeholder={t('registroMascota.birthDatePlaceholder')}
+                  value={fechaNacimiento}
+                  editable={false}
+                />
+                <Ionicons name="chevron-down" size={18} color={isDark ? '#94a3b8' : '#9ca3af'} />
+              </InputContainer>
+            </DatePressable>
 
-                    <FormSection>
-                        <Label>Género</Label>
-                        <PickerContainer>
-                            <Picker
-                                selectedValue={genero}
-                                onValueChange={setGenero}
-                                style={{ height: 52, width: '100%' }}
-                            >
-                                <Picker.Item label="Selecciona su género…" value="" />
-                                <Picker.Item label="Macho" value="Macho" />
-                                <Picker.Item label="Hembra" value="Hembra" />
-                            </Picker>
-                        </PickerContainer>
-                    </FormSection>
+            {showDatePicker && (
+              <View style={{ marginTop: 10 }}>
+                <DateTimePicker
+                  value={fechaDate || new Date()}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  onChange={onChangeDate}
+                  maximumDate={new Date()}
+                />
+              </View>
+            )}
+          </FormSection>
 
-                    {especie === 'canino' && (
-                        <FormSection>
-                            <CollarSection>
-                                <CollarTitle>Vincular collar (opcional)</CollarTitle>
+          <FormSection>
+            <Label $isDark={isDark}>{t('registroMascota.gender')}</Label>
+            <PickerContainer $isDark={isDark}>
+              <Picker
+                selectedValue={genero}
+                onValueChange={setGenero}
+                style={{
+                  height: 52,
+                  width: '100%',
+                  color: isDark ? '#f1f5f9' : '#1f2937',
+                  backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                }}
+                dropdownIconColor={isDark ? '#f1f5f9' : '#1f2937'}
+              >
+                <Picker.Item label={t('registroMascota.genderPlaceholder')} value="" />
+                <Picker.Item label={t('registroMascota.genderMale')} value="Macho" />
+                <Picker.Item label={t('registroMascota.genderFemale')} value="Hembra" />
+              </Picker>
+            </PickerContainer>
+          </FormSection>
 
-                                <InputContainer>
-                                    <Ionicons
-                                        name="hardware-chip-outline"
-                                        size={20}
-                                        color="#9ca3af"
-                                        style={{ marginRight: 10 }}
-                                    />
-                                    <Input
-                                        placeholder="Ingresa ID del collar"
-                                        value={collarId}
-                                        onChangeText={setCollarId}
-                                        returnKeyType="done"
-                                    />
-                                </InputContainer>
+          {especie === 'canino' && (
+            <FormSection>
+              <CollarSection $isDark={isDark}>
+                <CollarTitle $isDark={isDark}>
+                  {t('registroMascota.collarTitle')}
+                </CollarTitle>
 
-                                <CollarInfo>Si no tienes un collar ahora, puedes vincularlo más adelante.</CollarInfo>
-                            </CollarSection>
-                        </FormSection>
-                    )}
+                <InputContainer $isDark={isDark}>
+                  <Ionicons
+                    name="hardware-chip-outline"
+                    size={20}
+                    color={isDark ? '#94a3b8' : '#9ca3af'}
+                    style={{ marginRight: 10 }}
+                  />
+                  <Input
+                    $isDark={isDark}
+                    placeholder={t('registroMascota.collarPlaceholder')}
+                    value={collarId}
+                    onChangeText={setCollarId}
+                    returnKeyType="done"
+                  />
+                </InputContainer>
 
-                    <SubmitButton onPress={handleRegistro} disabled={loading}>
-                        <SubmitButtonGradient colors={['#5dc1b9', '#42a8a1']}>
-                            {loading ? (
-                                <ActivityIndicator color="#fff" />
-                            ) : (
-                                <>
-                                    <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-                                    <SubmitButtonText>Finalizar registro</SubmitButtonText>
-                                </>
-                            )}
-                        </SubmitButtonGradient>
-                    </SubmitButton>
-                </ScreenContainer>
-            </TouchableWithoutFeedback>
-        </KeyboardAvoidingView>
-    );
+                <CollarInfo $isDark={isDark}>
+                  {t('registroMascota.collarInfo')}
+                </CollarInfo>
+              </CollarSection>
+            </FormSection>
+          )}
+
+          <SubmitButton onPress={handleRegistro} disabled={loading}>
+            <SubmitButtonGradient colors={['#5dc1b9', '#42a8a1']}>
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+                  <SubmitButtonText>{t('registroMascota.submit')}</SubmitButtonText>
+                </>
+              )}
+            </SubmitButtonGradient>
+          </SubmitButton>
+        </ScreenContainer>
+      </TouchableWithoutFeedback>
+    </KeyboardAvoidingView>
+  );
 };
 
 export default RegistroMascotaScreen;

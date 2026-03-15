@@ -11,9 +11,12 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { ref, onValue, update } from 'firebase/database';
-import { db } from '../../../config/firebaseConfig';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../../context/SettingsContext';
+
+import { db } from '../../../config/firebaseConfig';
 import {
   Container,
   RescatesList,
@@ -52,6 +55,10 @@ const CLOUDINARY_CONFIG = {
 };
 
 const RescatesEnProcesoTab = ({ userProfile }) => {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+
   const [rescatesEnProceso, setRescatesEnProceso] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -80,28 +87,51 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
 
   const getAnimalInitial = useCallback((descripcion = '') => {
     const desc = descripcion.toLowerCase();
-    if (desc.includes('perro') || desc.includes('cachorro')) return '🐕';
-    if (desc.includes('gato') || desc.includes('gatito')) return '🐱';
-    if (desc.includes('ave') || desc.includes('pájaro')) return '🐦';
+
+    if (
+      desc.includes('perro') ||
+      desc.includes('cachorro') ||
+      desc.includes('dog') ||
+      desc.includes('puppy')
+    ) return '🐕';
+
+    if (
+      desc.includes('gato') ||
+      desc.includes('gatito') ||
+      desc.includes('cat') ||
+      desc.includes('kitten')
+    ) return '🐱';
+
+    if (
+      desc.includes('ave') ||
+      desc.includes('pájaro') ||
+      desc.includes('pajaro') ||
+      desc.includes('bird')
+    ) return '🐦';
+
     return '🐾';
   }, []);
 
   const getTimeAgo = useCallback((fecha) => {
-    if (!fecha) return 'Fecha no disponible';
+    if (!fecha) return t('rescues.common.date_not_available');
+
     const then = new Date(fecha);
-    if (Number.isNaN(then.getTime())) return 'Fecha no válida';
+    if (Number.isNaN(then.getTime())) return t('rescues.common.invalid_date');
 
     const diffInMinutes = Math.floor((Date.now() - then.getTime()) / (1000 * 60));
 
-    if (diffInMinutes < 1) return 'Hace un momento';
-    if (diffInMinutes < 60) return `Hace ${diffInMinutes} min`;
-    if (diffInMinutes < 1440) return `Hace ${Math.floor(diffInMinutes / 60)} h`;
+    if (diffInMinutes < 1) return t('rescues.common.just_now');
+    if (diffInMinutes < 60) return t('rescues.common.minutes_ago', { count: diffInMinutes });
+    if (diffInMinutes < 1440) {
+      return t('rescues.common.hours_ago', { count: Math.floor(diffInMinutes / 60) });
+    }
 
     const diffInDays = Math.floor(diffInMinutes / 1440);
-    if (diffInDays === 1) return 'Hace 1 día';
-    if (diffInDays < 7) return `Hace ${diffInDays} días`;
-    return `Hace ${Math.floor(diffInDays / 7)} semanas`;
-  }, []);
+    if (diffInDays === 1) return t('rescues.common.one_day_ago');
+    if (diffInDays < 7) return t('rescues.common.days_ago', { count: diffInDays });
+
+    return t('rescues.common.weeks_ago', { count: Math.floor(diffInDays / 7) });
+  }, [t]);
 
   useEffect(() => {
     if (!userProfile?.id) {
@@ -128,6 +158,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
           .filter(([_, rescate]) => {
             const enProceso =
               rescate.estado === 'en_proceso' || rescate.estado === 'asignado';
+
             return enProceso && rescate.ayudanteId === userProfile.id;
           })
           .map(([id, rescate]) => ({
@@ -184,7 +215,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
       clearInterval(progressInterval);
 
       if (!response.ok || !data?.secure_url) {
-        throw new Error(data?.error?.message || 'No se pudo subir la imagen');
+        throw new Error(data?.error?.message || t('rescues.progress.photo_upload_failed'));
       }
 
       setUploadProgress((prev) => ({ ...prev, [rescateId]: 100 }));
@@ -213,7 +244,11 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     const ok = status === 'granted';
     setCameraPermission(ok);
-    if (!ok) Alert.alert('Se necesita permiso para usar la cámara');
+
+    if (!ok) {
+      Alert.alert(t('common.error'), t('rescues.progress.camera_permission_needed'));
+    }
+
     return ok;
   };
 
@@ -221,7 +256,11 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     const ok = status === 'granted';
     setGalleryPermission(ok);
-    if (!ok) Alert.alert('Se necesita permiso para abrir la galería');
+
+    if (!ok) {
+      Alert.alert(t('common.error'), t('rescues.progress.gallery_permission_needed'));
+    }
+
     return ok;
   };
 
@@ -242,10 +281,13 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
         },
       });
 
-      Alert.alert('Foto guardada', 'La foto del rescate se guardó correctamente.');
+      Alert.alert(
+        t('rescues.progress.photo_saved_title'),
+        t('rescues.progress.photo_saved_message')
+      );
     } catch (error) {
       console.error('Error guardando foto:', error);
-      Alert.alert('Error', error?.message || 'No se pudo subir la foto.');
+      Alert.alert(t('common.error'), error?.message || t('rescues.progress.photo_save_error'));
     } finally {
       setUploadingPhoto(null);
     }
@@ -286,16 +328,20 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
   };
 
   const mostrarOpcionesFoto = (rescateId) => {
-    Alert.alert('Foto del rescate', 'Elige una opción', [
-      { text: 'Tomar foto', onPress: () => tomarFoto(rescateId) },
-      { text: 'Seleccionar de galería', onPress: () => seleccionarFoto(rescateId) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
+    Alert.alert(
+      t('rescues.progress.photo_options_title'),
+      t('rescues.progress.photo_options_message'),
+      [
+        { text: t('rescues.progress.take_photo'), onPress: () => tomarFoto(rescateId) },
+        { text: t('rescues.progress.choose_gallery'), onPress: () => seleccionarFoto(rescateId) },
+        { text: t('common.cancel'), style: 'cancel' },
+      ]
+    );
   };
 
   const abrirModalComentario = (rescate) => {
     setRescateActual(rescate);
-    setComentarioInput('');
+    setComentarioInput(rescate?.comentarioFinal || '');
     setModalVisible(true);
   };
 
@@ -313,42 +359,57 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
         finalizadoPor: userProfile?.id || null,
       };
 
-      if (comentario?.trim()) payload.comentarioFinal = comentario.trim();
+      if (comentario?.trim()) {
+        payload.comentarioFinal = comentario.trim();
+      }
 
       await update(ref(db, `rescates/${rescate.id}`), payload);
 
       const textoContacto = rescate?.contacto?.tieneContacto
-        ? '\n\nSi la persona dejó contacto, sería bueno avisarle que el caso ya fue atendido.'
+        ? t('rescues.progress.finish_contact_hint')
         : '';
 
       Alert.alert(
-        'Rescate finalizado',
-        `Muy bien, el rescate quedó cerrado correctamente.${textoContacto}`
+        t('rescues.progress.finished_title'),
+        `${t('rescues.progress.finished_message')}${textoContacto}`
       );
     } catch (error) {
       console.error('Error finalizando rescate:', error);
-      Alert.alert('Error', 'No se pudo finalizar el rescate.');
+      Alert.alert(t('common.error'), t('rescues.progress.finish_error'));
     }
   };
 
   const finalizarRescate = (rescate) => {
     if (!rescate?.fotoProgreso) {
       Alert.alert(
-        'Foto requerida',
-        'Antes de finalizar, sube una foto para dejar evidencia del rescate.',
+        t('rescues.progress.photo_required_title'),
+        t('rescues.progress.photo_required_message'),
         [
-          { text: 'Agregar foto', onPress: () => mostrarOpcionesFoto(rescate.id) },
-          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: t('rescues.progress.add_photo'),
+            onPress: () => mostrarOpcionesFoto(rescate.id),
+          },
+          { text: t('common.cancel'), style: 'cancel' },
         ]
       );
       return;
     }
 
-    Alert.alert('Finalizar rescate', '¿Quieres cerrar este rescate?', [
-      { text: 'Sin comentario', onPress: () => completarRescate(rescate, null) },
-      { text: 'Agregar comentario', onPress: () => abrirModalComentario(rescate) },
-      { text: 'Cancelar', style: 'cancel' },
-    ]);
+    Alert.alert(
+      t('rescues.progress.confirm_finish_title'),
+      t('rescues.progress.confirm_finish_message'),
+      [
+        {
+          text: t('rescues.progress.finish_without_comment'),
+          onPress: () => completarRescate(rescate, null),
+        },
+        {
+          text: t('rescues.progress.add_comment'),
+          onPress: () => abrirModalComentario(rescate),
+        },
+        { text: t('common.cancel'), style: 'cancel' },
+      ]
+    );
   };
 
   const finalizarConComentario = () => {
@@ -359,9 +420,9 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
 
   if (loading) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <LoadingContainer>
-          <LoadingText>Cargando rescates en proceso...</LoadingText>
+          <LoadingText dark={isDark}>{t('rescues.progress.loading')}</LoadingText>
         </LoadingContainer>
       </Container>
     );
@@ -369,12 +430,12 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
 
   if (!userProfile?.id) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <EmptyState>
           <EmptyIcon>🔐</EmptyIcon>
-          <EmptyTitle>Inicia sesión</EmptyTitle>
-          <EmptySubtitle>
-            Para ver tus rescates en proceso necesitas entrar con tu cuenta.
+          <EmptyTitle dark={isDark}>{t('rescues.progress.login_title')}</EmptyTitle>
+          <EmptySubtitle dark={isDark}>
+            {t('rescues.progress.login_message')}
           </EmptySubtitle>
         </EmptyState>
       </Container>
@@ -382,7 +443,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
   }
 
   return (
-    <Container>
+    <Container dark={isDark}>
       <RescatesList>
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -396,53 +457,60 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
         >
           {rescatesEnProceso.length > 0 ? (
             rescatesEnProceso.map((rescate, index) => (
-              <RescateCard key={rescate.id}>
+              <RescateCard key={rescate.id} dark={isDark}>
                 <CardHeader>
-                  <AnimalAvatar small>
+                  <AnimalAvatar small dark={isDark}>
                     <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
                   </AnimalAvatar>
 
                   <CardContent>
-                    <CardTitle>Rescate #{index + 1}</CardTitle>
+                    <CardTitle dark={isDark}>
+                      {t('rescues.progress.card_title', { index: index + 1 })}
+                    </CardTitle>
                     <StatusChip estado="en_proceso" small>
-                      <StatusText small>En proceso</StatusText>
+                      <StatusText small>{t('rescues.progress.status')}</StatusText>
                     </StatusChip>
                   </CardContent>
                 </CardHeader>
 
-                <CardDescription>
+                <CardDescription dark={isDark}>
                   {rescate.descripcion?.length > 80
                     ? `${rescate.descripcion.substring(0, 80)}...`
                     : rescate.descripcion}
                 </CardDescription>
 
                 <InfoRow>
-                  <InfoText>
-                    Iniciado: {getTimeAgo(rescate.fechaAsignacion || rescate.fechaOriginal)}
+                  <InfoText dark={isDark}>
+                    {t('rescues.progress.started')}:{' '}
+                    {getTimeAgo(rescate.fechaAsignacion || rescate.fechaOriginal)}
                   </InfoText>
                 </InfoRow>
 
                 {rescate.creador ? (
                   <InfoRow>
-                    <InfoText>Reportado por: {rescate.creador}</InfoText>
+                    <InfoText dark={isDark}>
+                      {t('rescues.progress.reported_by')}: {rescate.creador}
+                    </InfoText>
                   </InfoRow>
                 ) : null}
 
                 <InfoRow>
                   <InfoIcon>📞</InfoIcon>
-                  <InfoText>
+                  <InfoText dark={isDark}>
                     {rescate?.contacto?.whatsapp || rescate?.contacto?.email
-                      ? 'Si tiene contacto disponible'
-                      : 'No dejó contacto directo'}
+                      ? t('rescues.progress.has_contact')
+                      : t('rescues.progress.no_contact')}
                   </InfoText>
                 </InfoRow>
 
                 {rescate.fotoProgreso ? (
-                  <PhotoContainer>
-                    <PhotoPreview source={{ uri: rescate.fotoProgreso }} />
+                  <PhotoContainer dark={isDark}>
+                    <PhotoPreview source={{ uri: rescate.fotoProgreso }} dark={isDark} />
                     <InfoRow>
                       <InfoIcon>📷</InfoIcon>
-                      <InfoText>Foto agregada: {getTimeAgo(rescate.fechaFoto)}</InfoText>
+                      <InfoText dark={isDark}>
+                        {t('rescues.progress.photo_added')}: {getTimeAgo(rescate.fechaFoto)}
+                      </InfoText>
                     </InfoRow>
                   </PhotoContainer>
                 ) : null}
@@ -459,26 +527,31 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
                     />
                     <ActionButtonText>
                       {uploadingPhoto === rescate.id
-                        ? 'Subiendo...'
+                        ? t('rescues.progress.uploading')
                         : rescate.fotoProgreso
-                        ? 'Cambiar foto'
-                        : 'Agregar foto'}
+                        ? t('rescues.progress.change_photo')
+                        : t('rescues.progress.add_photo')}
                     </ActionButtonText>
                   </ActionButton>
 
                   <FinalizarButton
                     onPress={() => finalizarRescate(rescate)}
                     hasPhoto={!!rescate.fotoProgreso}
+                    dark={isDark}
                   >
                     <Ionicons name="checkmark-circle-outline" size={16} color="#ffffff" />
-                    <FinalizarButtonText>Finalizar rescate</FinalizarButtonText>
+                    <FinalizarButtonText>
+                      {t('rescues.progress.finish_rescue')}
+                    </FinalizarButtonText>
                   </FinalizarButton>
                 </ActionContainer>
 
                 {uploadingPhoto === rescate.id ? (
-                  <ProgressContainer>
-                    <ProgressText>
-                      Subiendo foto... {uploadProgress[rescate.id] || 0}%
+                  <ProgressContainer dark={isDark}>
+                    <ProgressText dark={isDark}>
+                      {t('rescues.progress.uploading_progress', {
+                        progress: uploadProgress[rescate.id] || 0,
+                      })}
                     </ProgressText>
                   </ProgressContainer>
                 ) : null}
@@ -486,14 +559,20 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
                 {!rescate.fotoProgreso ? (
                   <InfoRow
                     style={{
-                      backgroundColor: '#fff7ed',
+                      backgroundColor: isDark ? '#451a03' : '#fff7ed',
                       padding: 8,
                       borderRadius: 8,
                       marginTop: 8,
                     }}
                   >
-                    <InfoText style={{ color: '#9a3412', fontSize: 11 }}>
-                      Necesitas una foto para finalizar este rescate
+                    <InfoText
+                      dark={isDark}
+                      style={{
+                        color: isDark ? '#fdba74' : '#9a3412',
+                        fontSize: 11,
+                      }}
+                    >
+                      {t('rescues.progress.need_photo_warning')}
                     </InfoText>
                   </InfoRow>
                 ) : null}
@@ -502,9 +581,9 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
           ) : (
             <EmptyState>
               <EmptyIcon>⏳</EmptyIcon>
-              <EmptyTitle>No tienes rescates en proceso</EmptyTitle>
-              <EmptySubtitle>
-                Aquí aparecerán los rescates que aceptaste y todavía no cerraste.
+              <EmptyTitle dark={isDark}>{t('rescues.progress.empty_title')}</EmptyTitle>
+              <EmptySubtitle dark={isDark}>
+                {t('rescues.progress.empty_subtitle')}
               </EmptySubtitle>
             </EmptyState>
           )}
@@ -527,7 +606,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
         >
           <View
             style={{
-              backgroundColor: 'white',
+              backgroundColor: isDark ? '#111827' : 'white',
               borderRadius: 20,
               padding: 20,
               margin: 20,
@@ -540,35 +619,46 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
                 style={{
                   fontSize: 18,
                   fontWeight: 'bold',
-                  color: '#333',
+                  color: isDark ? '#f9fafb' : '#333',
                   flex: 1,
                 }}
               >
-                Comentario final
+                {t('rescues.progress.final_comment_title')}
               </Text>
+
               <TouchableOpacity onPress={cerrarModalComentario}>
-                <Ionicons name="close" size={24} color="#666" />
+                <Ionicons name="close" size={24} color={isDark ? '#cbd5e1' : '#666'} />
               </TouchableOpacity>
             </View>
 
-            <Text style={{ fontSize: 14, color: '#666', marginBottom: 15, lineHeight: 20 }}>
-              Esto es opcional. Puedes contar brevemente cómo terminó el rescate.
+            <Text
+              style={{
+                fontSize: 14,
+                color: isDark ? '#94a3b8' : '#666',
+                marginBottom: 15,
+                lineHeight: 20,
+              }}
+            >
+              {t('rescues.progress.final_comment_subtitle')}
             </Text>
 
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: '#ddd',
+                borderColor: isDark ? '#334155' : '#ddd',
                 borderRadius: 10,
                 padding: 12,
                 height: 100,
                 textAlignVertical: 'top',
                 fontSize: 16,
                 marginBottom: 20,
+                backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                color: isDark ? '#f8fafc' : '#111827',
               }}
               multiline
               numberOfLines={4}
-              placeholder="Ej: El perrito ya está seguro y recibió atención..."
+              placeholder={t('rescues.progress.final_comment_placeholder')}
+              placeholderTextColor={isDark ? '#94a3b8' : '#9ca3af'}
               value={comentarioInput}
               onChangeText={setComentarioInput}
               maxLength={200}
@@ -577,7 +667,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
             <Text
               style={{
                 fontSize: 12,
-                color: '#999',
+                color: isDark ? '#94a3b8' : '#999',
                 textAlign: 'right',
                 marginBottom: 20,
               }}
@@ -588,7 +678,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <TouchableOpacity
                 style={{
-                  backgroundColor: '#f1f1f1',
+                  backgroundColor: isDark ? '#1f2937' : '#f1f1f1',
                   paddingVertical: 12,
                   paddingHorizontal: 20,
                   borderRadius: 10,
@@ -597,8 +687,14 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
                 }}
                 onPress={cerrarModalComentario}
               >
-                <Text style={{ color: '#666', fontWeight: 'bold', textAlign: 'center' }}>
-                  Cancelar
+                <Text
+                  style={{
+                    color: isDark ? '#e5e7eb' : '#666',
+                    fontWeight: 'bold',
+                    textAlign: 'center',
+                  }}
+                >
+                  {t('common.cancel')}
                 </Text>
               </TouchableOpacity>
 
@@ -614,7 +710,7 @@ const RescatesEnProcesoTab = ({ userProfile }) => {
                 onPress={finalizarConComentario}
               >
                 <Text style={{ color: 'white', fontWeight: 'bold', textAlign: 'center' }}>
-                  Finalizar
+                  {t('rescues.progress.finish_button')}
                 </Text>
               </TouchableOpacity>
             </View>

@@ -5,44 +5,42 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
-  TouchableWithoutFeedback,
-  View,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ref, onValue, update } from 'firebase/database';
-import { db } from '../../../config/firebaseConfig';
 import { Marker, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../../context/SettingsContext';
 
+import { db } from '../../../config/firebaseConfig';
 import {
   Container,
   MapContainer,
   StyledMap,
-  ModalOverlay,
+  ModalBackdrop,
+  ModalCenteredView,
   FloatingCard,
   ModalHeader,
   ModalScrollArea,
   ModalFooter,
   CloseModalButton,
-  AnimalAvatar,
-  AnimalInitial,
-  CardContent,
-  AnimalName,
+  HeaderCornerAvatar,
+  HeaderCornerEmoji,
   StatusChip,
   StatusText,
   DescriptionText,
   InfoRow,
   InfoIcon,
   InfoText,
-  InfoSection,
   ActionButtons,
   ContactButtons,
   HelpButton,
   CancelButton,
   ButtonText,
   BottomSheet,
-  SheetHandle,
   SheetTitle,
   RescatesList,
   RescateCard,
@@ -64,72 +62,82 @@ import {
   RouteInfoContainer,
   RouteInfoText,
   LoadingRouteContainer,
-  NavigationControls,
-  NavigationButton,
+  ModalSection,
+  ModalSectionTitle,
+  Divider,
+  AnimalAvatar,
+  AnimalInitial,
   colors,
 } from '../../../styles/RescatesStyles';
 
-/* ─── Constants ──────────────────────────────────────────────── */
-
 const DEFAULT_LOCATION = { latitude: -17.3935, longitude: -66.1570 };
 
-const TRANSPORT_MODES = {
-  driving: {
-    icon: 'car',
-    label: 'Auto',
-    color: '#3b82f6',
-    osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
-    lineDashPattern: null,
-  },
-  walking: {
-    icon: 'walk',
-    label: 'Caminar',
-    color: '#10b981',
-    osrmUrl: 'https://router.project-osrm.org/route/v1/foot',
-    lineDashPattern: [10, 10],
-  },
-  cycling: {
-    icon: 'bicycle',
-    label: 'Bici',
-    color: '#f59e0b',
-    osrmUrl: 'https://router.project-osrm.org/route/v1/bike',
-    lineDashPattern: null,
-  },
-  motorcycle: {
-    icon: 'flash',
-    label: 'Moto',
-    color: '#8b5cf6',
-    osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
-    lineDashPattern: null,
-  },
-};
-
-/* ─── Component ──────────────────────────────────────────────── */
-
 const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
-  const [rescatesActivos,   setRescatesActivos]   = useState([]);
-  const [loading,           setLoading]           = useState(true);
-  const [refreshing,        setRefreshing]        = useState(false);
-  const [userLocation,      setUserLocation]      = useState(DEFAULT_LOCATION);
-  const [selectedRescate,   setSelectedRescate]   = useState(null);
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+
+  const TRANSPORT_MODES = useMemo(
+    () => ({
+      driving: {
+        icon: 'car',
+        label: t('rescues.active.transport.car'),
+        color: '#3b82f6',
+        osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
+        lineDashPattern: null,
+      },
+      walking: {
+        icon: 'walk',
+        label: t('rescues.active.transport.walk'),
+        color: '#10b981',
+        osrmUrl: 'https://router.project-osrm.org/route/v1/foot',
+        lineDashPattern: [10, 10],
+      },
+      cycling: {
+        icon: 'bicycle',
+        label: t('rescues.active.transport.bike'),
+        color: '#f59e0b',
+        osrmUrl: 'https://router.project-osrm.org/route/v1/bike',
+        lineDashPattern: null,
+      },
+      motorcycle: {
+        icon: 'flash',
+        label: t('rescues.active.transport.motorcycle'),
+        color: '#8b5cf6',
+        osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
+        lineDashPattern: null,
+      },
+    }),
+    [t]
+  );
+
+  const [rescatesActivos, setRescatesActivos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [userLocation, setUserLocation] = useState(DEFAULT_LOCATION);
+  const [selectedRescate, setSelectedRescate] = useState(null);
   const [selectedTransport, setSelectedTransport] = useState('driving');
-  const [routeCoordinates,  setRouteCoordinates]  = useState([]);
-  const [routeInfo,         setRouteInfo]         = useState(null);
-  const [showDirections,    setShowDirections]    = useState(false);
-  const [loadingRoute,      setLoadingRoute]      = useState(false);
+  const [routeCoordinates, setRouteCoordinates] = useState([]);
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [showDirections, setShowDirections] = useState(false);
+  const [loadingRoute, setLoadingRoute] = useState(false);
 
   const mapRef = useRef(null);
 
-  /* ─── Location ─────────────────────────────────────────────── */
   useEffect(() => {
     (async () => {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') { setUserLocation(DEFAULT_LOCATION); return; }
+        if (status !== 'granted') {
+          setUserLocation(DEFAULT_LOCATION);
+          return;
+        }
+
         const location = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
           timeout: 12000,
         });
+
         setUserLocation({
           latitude: location.coords.latitude,
           longitude: location.coords.longitude,
@@ -140,23 +148,36 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
     })();
   }, []);
 
-  /* ─── Firebase listener ────────────────────────────────────── */
   useEffect(() => {
     const rescatesRef = ref(db, 'rescates');
+
     const unsubscribe = onValue(
       rescatesRef,
       (snapshot) => {
         const data = snapshot.val();
+
         if (!data) {
           setRescatesActivos([]);
           setLoading(false);
           setRefreshing(false);
           return;
         }
+
         const lista = Object.entries(data)
-          .filter(([_, r]) => r?.estado === 'pendiente' && r?.activo !== false)
+          .filter(([_, r]) => {
+            const lat = r?.ubicacion?.lat;
+            const lng = r?.ubicacion?.lng;
+
+            return (
+              r?.estado === 'pendiente' &&
+              r?.activo !== false &&
+              typeof lat === 'number' &&
+              typeof lng === 'number'
+            );
+          })
           .map(([id, r]) => ({ id, ...r, fechaOriginal: r.fecha }))
           .sort((a, b) => (b.fechaOriginal || 0) - (a.fechaOriginal || 0));
+
         setRescatesActivos(lista);
         setLoading(false);
         setRefreshing(false);
@@ -167,73 +188,100 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
         setRefreshing(false);
       }
     );
+
     return () => unsubscribe();
   }, []);
 
-  const onRefresh = useCallback(() => { setRefreshing(true); }, []);
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+  }, []);
 
-  /* ─── Helpers ──────────────────────────────────────────────── */
   const calcularDistancia = useCallback((lat1, lon1, lat2, lon2) => {
     const R = 6371;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
     const dLon = ((lon2 - lon1) * Math.PI) / 180;
+
     const a =
       Math.sin(dLat / 2) ** 2 +
       Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) ** 2;
+
     return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
   }, []);
 
-  const getTimeAgo = useCallback((fecha) => {
-    if (!fecha) return 'Fecha no disponible';
-    const then = new Date(fecha);
-    if (Number.isNaN(then.getTime())) return 'Fecha no válida';
-    const mins = Math.floor((Date.now() - then.getTime()) / 60000);
-    if (mins < 1)    return 'Hace un momento';
-    if (mins < 60)   return `Hace ${mins} min`;
-    if (mins < 1440) return `Hace ${Math.floor(mins / 60)} h`;
-    const days = Math.floor(mins / 1440);
-    if (days === 1) return 'Hace 1 día';
-    if (days < 7)   return `Hace ${days} días`;
-    return `Hace ${Math.floor(days / 7)} semanas`;
-  }, []);
+  const getTimeAgo = useCallback(
+    (fecha) => {
+      if (!fecha) return t('rescues.common.date_not_available');
+
+      const then = new Date(fecha);
+      if (Number.isNaN(then.getTime())) return t('rescues.common.invalid_date');
+
+      const mins = Math.floor((Date.now() - then.getTime()) / 60000);
+
+      if (mins < 1) return t('rescues.common.just_now');
+      if (mins < 60) return t('rescues.common.minutes_ago', { count: mins });
+      if (mins < 1440) return t('rescues.common.hours_ago', { count: Math.floor(mins / 60) });
+
+      const days = Math.floor(mins / 1440);
+      if (days === 1) return t('rescues.common.one_day_ago');
+      if (days < 7) return t('rescues.common.days_ago', { count: days });
+
+      return t('rescues.common.weeks_ago', { count: Math.floor(days / 7) });
+    },
+    [t]
+  );
 
   const getAnimalInitial = useCallback((descripcion = '') => {
     const d = descripcion.toLowerCase();
-    if (d.includes('perro') || d.includes('cachorro')) return '🐕';
-    if (d.includes('gato')  || d.includes('gatito'))   return '🐱';
-    if (d.includes('ave')   || d.includes('pájaro'))   return '🐦';
+
+    if (d.includes('perro') || d.includes('dog') || d.includes('cachorro') || d.includes('puppy')) return '🐕';
+    if (d.includes('gato') || d.includes('cat') || d.includes('gatito') || d.includes('kitten')) return '🐱';
+    if (d.includes('ave') || d.includes('bird') || d.includes('pájaro') || d.includes('pajaro')) return '🐦';
+
     return '🐾';
   }, []);
 
-  const obtenerTextoContacto = useCallback((rescate) => {
-    const w = rescate?.contacto?.whatsapp;
-    const e = rescate?.contacto?.email;
-    if (w && e) return 'WhatsApp y correo disponibles';
-    if (w)      return 'WhatsApp disponible';
-    if (e)      return 'Correo disponible';
-    return 'Sin contacto directo publicado';
-  }, []);
+  const obtenerTextoContacto = useCallback(
+    (rescate) => {
+      const w = rescate?.contacto?.whatsapp;
+      const e = rescate?.contacto?.email;
 
-  /* ─── Route ────────────────────────────────────────────────── */
+      if (w && e) return t('rescues.active.contact_both');
+      if (w) return t('rescues.active.contact_whatsapp');
+      if (e) return t('rescues.active.contact_email');
+
+      return t('rescues.active.contact_none');
+    },
+    [t]
+  );
+
   const getRoute = useCallback(
     async (destLat, destLng, transportMode = 'driving') => {
       if (!userLocation || loadingRoute) return;
+
       try {
         setLoadingRoute(true);
+
         const mode = TRANSPORT_MODES[transportMode];
-        const url  = `${mode.osrmUrl}/${userLocation.longitude},${userLocation.latitude};${destLng},${destLat}`;
+        const url = `${mode.osrmUrl}/${userLocation.longitude},${userLocation.latitude};${destLng},${destLat}`;
+
         const response = await axios.get(url, {
           params: { overview: 'full', geometries: 'geojson' },
           timeout: 15000,
         });
+
         const route = response?.data?.routes?.[0];
-        if (!route?.geometry?.coordinates?.length) throw new Error('No se encontró una ruta');
-        const coordinates = route.geometry.coordinates.map(coord => ({
+
+        if (!route?.geometry?.coordinates?.length) {
+          throw new Error('No route');
+        }
+
+        const coordinates = route.geometry.coordinates.map((coord) => ({
           latitude: coord[1],
           longitude: coord[0],
         }));
+
         setRouteCoordinates(coordinates);
         setRouteInfo({
           distance: `${(route.distance / 1000).toFixed(1)} km`,
@@ -241,6 +289,7 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
           mode: transportMode,
         });
         setShowDirections(true);
+
         setTimeout(() => {
           mapRef.current?.fitToCoordinates(
             [
@@ -248,116 +297,164 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
               { latitude: destLat, longitude: destLng },
               ...coordinates,
             ],
-            { edgePadding: { top: 120, right: 70, bottom: 420, left: 70 }, animated: true }
+            {
+              edgePadding: { top: 120, right: 70, bottom: 220, left: 70 },
+              animated: true,
+            }
           );
         }, 500);
       } catch (error) {
         console.error('Error obteniendo ruta:', error);
-        Alert.alert('Ruta no disponible', 'No se pudo calcular la ruta en este momento.');
+        Alert.alert(
+          t('rescues.active.route_unavailable_title'),
+          t('rescues.active.route_unavailable_message')
+        );
       } finally {
         setLoadingRoute(false);
       }
     },
-    [userLocation, loadingRoute]
+    [userLocation, loadingRoute, TRANSPORT_MODES, t]
   );
 
-  /* ─── Handlers ─────────────────────────────────────────────── */
   const handleSelectRescate = useCallback(
     async (rescate) => {
       setSelectedRescate(rescate);
-      if (showMapView && rescate?.ubicacion?.lat && rescate?.ubicacion?.lng) {
+
+      if (
+        showMapView &&
+        rescate?.ubicacion?.lat &&
+        rescate?.ubicacion?.lng
+      ) {
         await getRoute(rescate.ubicacion.lat, rescate.ubicacion.lng, selectedTransport);
       }
     },
     [getRoute, selectedTransport, showMapView]
   );
 
-  const closeModal = () => { setSelectedRescate(null); };
-  const clearRoute = () => { setRouteCoordinates([]); setRouteInfo(null); setShowDirections(false); };
+  const closeModal = () => {
+    setSelectedRescate(null);
+    setRouteCoordinates([]);
+    setRouteInfo(null);
+    setShowDirections(false);
+  };
 
   const abrirWhatsApp = async (numero, rescate) => {
     try {
-      const phone   = String(numero).replace(/[^\d]/g, '');
+      const phone = String(numero).replace(/[^\d]/g, '');
       const mensaje = encodeURIComponent(
-        `Hola, vi tu publicación de rescate en ANIMA.\n\nCaso: ${rescate?.descripcion || 'Rescate animal'}\n\nQuiero comunicarme para ayudar.`
+        t('rescues.active.whatsapp_message', {
+          desc: rescate?.descripcion || t('rescues.active.default_case'),
+        })
       );
       await Linking.openURL(`https://wa.me/${phone}?text=${mensaje}`);
     } catch {
-      Alert.alert('No se pudo abrir WhatsApp');
+      Alert.alert(t('common.error'), t('rescues.active.whatsapp_error'));
     }
   };
 
   const abrirCorreo = async (correo, rescate) => {
     try {
-      const subject = encodeURIComponent('Ayuda para rescate en ANIMA');
-      const body    = encodeURIComponent(
-        `Hola,\n\nVi tu publicación de rescate y quiero ayudar.\n\nCaso: ${rescate?.descripcion || 'Rescate animal'}`
+      const subject = encodeURIComponent(t('rescues.active.email_subject'));
+      const body = encodeURIComponent(
+        t('rescues.active.email_body', {
+          desc: rescate?.descripcion || t('rescues.active.default_case'),
+        })
       );
       await Linking.openURL(`mailto:${correo}?subject=${subject}&body=${body}`);
     } catch {
-      Alert.alert('No se pudo abrir el correo');
+      Alert.alert(t('common.error'), t('rescues.active.email_error'));
     }
   };
 
   const abrirEnGoogleMaps = (rescate) => {
     if (!rescate?.ubicacion?.lat || !rescate?.ubicacion?.lng) {
-      Alert.alert('No hay ubicación disponible');
+      Alert.alert(t('common.error'), t('rescues.active.no_location'));
       return;
     }
+
     const { lat, lng } = rescate.ubicacion;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`)
-      .catch(() => Alert.alert('No se pudo abrir Google Maps'));
+
+    Linking.openURL(
+      `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`
+    ).catch(() => Alert.alert(t('common.error'), t('rescues.active.google_maps_error')));
   };
 
   const handleAceptarRescate = async (rescate) => {
     if (!rescate?.id) return;
+
     if (!userProfile?.id) {
-      Alert.alert('Necesitas iniciar sesión', 'Para aceptar un rescate debes iniciar sesión.');
+      Alert.alert(
+        t('rescues.active.login_required_title'),
+        t('rescues.active.login_required_message')
+      );
       return;
     }
+
     try {
-      const nombreAyudante = userProfile?.nombre || userProfile?.nombres || userProfile?.email || 'Voluntario';
+      const nombreAyudante =
+        userProfile?.nombre ||
+        userProfile?.nombres ||
+        userProfile?.email ||
+        t('rescues.active.volunteer');
+
       await update(ref(db, `rescates/${rescate.id}`), {
         estado: 'en_proceso',
         ayudante: nombreAyudante,
         ayudanteId: userProfile?.id,
         fechaAsignacion: Date.now(),
-        notificacionCreador: `Tu rescate fue aceptado por ${nombreAyudante}.`,
+        notificacionCreador: t('rescues.active.creator_notified', { name: nombreAyudante }),
         notificacionLeidaCreador: false,
         fechaNotificacionCreador: Date.now(),
       });
+
       closeModal();
+
       Alert.alert(
-        'Rescate aceptado',
-        'Gracias por ayudar 💙\n\nLa persona que publicó el rescate ya podrá ver que alguien lo aceptó.',
+        t('rescues.active.accepted_title'),
+        t('rescues.active.accepted_message'),
         [
-          rescate?.contacto?.whatsapp ? { text: 'WhatsApp', onPress: () => abrirWhatsApp(rescate.contacto.whatsapp, rescate) } : null,
-          rescate?.contacto?.email    ? { text: 'Correo',   onPress: () => abrirCorreo(rescate.contacto.email, rescate) }       : null,
+          rescate?.contacto?.whatsapp
+            ? {
+                text: 'WhatsApp',
+                onPress: () => abrirWhatsApp(rescate.contacto.whatsapp, rescate),
+              }
+            : null,
+          rescate?.contacto?.email
+            ? {
+                text: t('rescues.active.email_button'),
+                onPress: () => abrirCorreo(rescate.contacto.email, rescate),
+              }
+            : null,
           { text: 'Google Maps', onPress: () => abrirEnGoogleMaps(rescate) },
-          { text: 'Listo', style: 'cancel' },
+          { text: t('common.done'), style: 'cancel' },
         ].filter(Boolean)
       );
     } catch (error) {
       console.error('Error aceptando rescate:', error);
-      Alert.alert('Error', 'No se pudo aceptar el rescate.');
+      Alert.alert(t('common.error'), t('rescues.active.accept_error'));
     }
   };
 
   const handleRechazarRescate = (rescateId) => {
-    setRescatesActivos(prev => prev.filter(item => item.id !== rescateId));
-    if (selectedRescate?.id === rescateId) closeModal();
-    Alert.alert('Entendido', 'Ese rescate ya no aparecerá en tu lista por ahora.');
+    setRescatesActivos((prev) => prev.filter((item) => item.id !== rescateId));
+
+    if (selectedRescate?.id === rescateId) {
+      closeModal();
+    }
+
+    Alert.alert(t('rescues.active.reject_title'), t('rescues.active.reject_message'));
   };
 
-  /* ─── Transport buttons ────────────────────────────────────── */
   const renderTransportMode = (mode, config) => (
     <TransportBtn
       key={mode}
       selected={selectedTransport === mode}
       color={config.color}
+      dark={isDark}
       disabled={loadingRoute || !selectedRescate}
       onPress={async () => {
         setSelectedTransport(mode);
+
         if (selectedRescate?.ubicacion?.lat && selectedRescate?.ubicacion?.lng) {
           await getRoute(selectedRescate.ubicacion.lat, selectedRescate.ubicacion.lng, mode);
         }
@@ -368,83 +465,99 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
         size={15}
         color={selectedTransport === mode ? '#ffffff' : config.color}
       />
-      <TransportText selected={selectedTransport === mode}>{config.label}</TransportText>
+      <TransportText selected={selectedTransport === mode} dark={isDark}>
+        {config.label}
+      </TransportText>
     </TransportBtn>
   );
 
-  /* ─── Rescue card (reusable) ───────────────────────────────── */
-  const renderRescateCard = (rescate, index) => (
-    <RescateCard key={rescate.id} onPress={() => handleSelectRescate(rescate)}>
-      <CardHeader>
-        <AnimalAvatar small>
-          <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
-        </AnimalAvatar>
-        <CardTitle>Rescate #{index + 1}</CardTitle>
-        <StatusChip estado="pendiente" small>
-          <StatusText small>SOS</StatusText>
-        </StatusChip>
-      </CardHeader>
+  const renderRescateCard = (rescate, index) => {
+    const tieneUbicacion = rescate?.ubicacion?.lat && rescate?.ubicacion?.lng;
+    const distancia = tieneUbicacion
+      ? calcularDistancia(
+          userLocation.latitude,
+          userLocation.longitude,
+          rescate.ubicacion.lat,
+          rescate.ubicacion.lng
+        ).toFixed(1)
+      : null;
 
-      <CardDescription>
-        {rescate.descripcion?.length > 80
-          ? `${rescate.descripcion.substring(0, 80)}...`
-          : rescate.descripcion}
-      </CardDescription>
+    return (
+      <RescateCard key={rescate.id} onPress={() => handleSelectRescate(rescate)} dark={isDark}>
+        <CardHeader>
+          <AnimalAvatar small dark={isDark}>
+            <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
+          </AnimalAvatar>
 
-      <InfoRow>
-        <InfoIcon>🕒</InfoIcon>
-        <InfoText>{getTimeAgo(rescate.fechaOriginal)}</InfoText>
-      </InfoRow>
-      <InfoRow>
-        <InfoIcon>👤</InfoIcon>
-        <InfoText>{rescate.creador || 'Usuario anónimo'}</InfoText>
-      </InfoRow>
-      <InfoRow>
-        <InfoIcon>📞</InfoIcon>
-        <InfoText>{obtenerTextoContacto(rescate)}</InfoText>
-      </InfoRow>
+          <CardTitle dark={isDark}>{t('rescues.active.card_title', { index: index + 1 })}</CardTitle>
 
-      <CardFooter>
-        <TimeText>{getTimeAgo(rescate.fechaOriginal)}</TimeText>
-        <DistanceText>
-          📍 {calcularDistancia(
-            userLocation.latitude,
-            userLocation.longitude,
-            rescate.ubicacion.lat,
-            rescate.ubicacion.lng
-          ).toFixed(1)} km
-        </DistanceText>
-      </CardFooter>
+          <StatusChip estado="pendiente" small>
+            <StatusText small>SOS</StatusText>
+          </StatusChip>
+        </CardHeader>
 
-      <ActionButtons style={{ marginTop: 10 }}>
-        <HelpButton onPress={() => handleAceptarRescate(rescate)}>
-          <ButtonText primary>Ayudar ahora</ButtonText>
-        </HelpButton>
-        <CancelButton onPress={() => handleRechazarRescate(rescate.id)}>
-          <ButtonText>No puedo</ButtonText>
-        </CancelButton>
-      </ActionButtons>
-    </RescateCard>
-  );
+        <CardDescription dark={isDark}>
+          {rescate.descripcion?.length > 80
+            ? `${rescate.descripcion.substring(0, 80)}...`
+            : rescate.descripcion}
+        </CardDescription>
 
-  const listaRescates = useMemo(() => rescatesActivos, [rescatesActivos]);
+        <InfoRow>
+          <InfoIcon>🕒</InfoIcon>
+          <InfoText dark={isDark}>{getTimeAgo(rescate.fechaOriginal)}</InfoText>
+        </InfoRow>
 
-  /* ─── Loading ──────────────────────────────────────────────── */
+        <InfoRow>
+          <InfoIcon>👤</InfoIcon>
+          <InfoText dark={isDark}>{rescate.creador || t('rescues.active.anonymous_user')}</InfoText>
+        </InfoRow>
+
+        <InfoRow>
+          <InfoIcon>📞</InfoIcon>
+          <InfoText dark={isDark}>{obtenerTextoContacto(rescate)}</InfoText>
+        </InfoRow>
+
+        <CardFooter dark={isDark}>
+          <TimeText dark={isDark}>{getTimeAgo(rescate.fechaOriginal)}</TimeText>
+          {distancia ? (
+            <DistanceText>
+              📍 {distancia} km
+            </DistanceText>
+          ) : null}
+        </CardFooter>
+
+        <ActionButtons style={{ marginTop: 10 }}>
+          <HelpButton
+            style={{ backgroundColor: colors.primary }}
+            onPress={() => handleAceptarRescate(rescate)}
+          >
+            <ButtonText primary>{t('rescues.active.help_now')}</ButtonText>
+          </HelpButton>
+
+          <CancelButton dark={isDark} onPress={() => handleRechazarRescate(rescate.id)}>
+            <ButtonText dark={isDark}>{t('rescues.active.cant_help')}</ButtonText>
+          </CancelButton>
+        </ActionButtons>
+      </RescateCard>
+    );
+  };
+
+  const listaRescates = rescatesActivos;
+
   if (loading) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <LoadingContainer>
           <ActivityIndicator size="large" color="#3a9e97" />
-          <LoadingText>Cargando rescates activos...</LoadingText>
+          <LoadingText dark={isDark}>{t('rescues.active.loading')}</LoadingText>
         </LoadingContainer>
       </Container>
     );
   }
 
-  /* ─── List view ────────────────────────────────────────────── */
   if (!showMapView) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <RescatesList style={{ marginTop: 0 }}>
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -457,8 +570,8 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
             ) : (
               <EmptyState>
                 <EmptyIcon>🎉</EmptyIcon>
-                <EmptyTitle>No hay rescates pendientes</EmptyTitle>
-                <EmptySubtitle>Por ahora no hay reportes activos. Buena señal para los animalitos.</EmptySubtitle>
+                <EmptyTitle dark={isDark}>{t('rescues.active.empty_title')}</EmptyTitle>
+                <EmptySubtitle dark={isDark}>{t('rescues.active.empty_subtitle_list')}</EmptySubtitle>
               </EmptyState>
             )}
           </ScrollView>
@@ -467,10 +580,9 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
     );
   }
 
-  /* ─── Map view ─────────────────────────────────────────────── */
   return (
-    <Container>
-      <MapContainer>
+    <Container dark={isDark}>
+      <MapContainer dark={isDark}>
         <StyledMap
           ref={mapRef}
           initialRegion={{
@@ -482,17 +594,23 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
           showsUserLocation
           showsMyLocationButton
           mapType="standard"
-          onPress={() => { if (selectedRescate) closeModal(); }}
+          onPress={() => {
+            if (selectedRescate) closeModal();
+          }}
         >
-          {listaRescates.map(rescate => (
-            <Marker
-              key={rescate.id}
-              coordinate={{ latitude: rescate.ubicacion.lat, longitude: rescate.ubicacion.lng }}
-              pinColor={selectedRescate?.id === rescate.id ? '#f59e0b' : '#ef4444'}
-              onPress={() => handleSelectRescate(rescate)}
-              // Sin title ni description para evitar el tooltip nativo del mapa
-            />
-          ))}
+          {listaRescates
+            .filter((rescate) => rescate?.ubicacion?.lat && rescate?.ubicacion?.lng)
+            .map((rescate) => (
+              <Marker
+                key={rescate.id}
+                coordinate={{
+                  latitude: rescate.ubicacion.lat,
+                  longitude: rescate.ubicacion.lng,
+                }}
+                pinColor={selectedRescate?.id === rescate.id ? '#f59e0b' : '#ef4444'}
+                onPress={() => handleSelectRescate(rescate)}
+              />
+            ))}
 
           {routeCoordinates.length > 0 && showDirections && (
             <Polyline
@@ -505,163 +623,167 @@ const RescatesActivosTab = ({ userProfile, showMapView = true }) => {
         </StyledMap>
       </MapContainer>
 
-      {/* ─── Modal ─────────────────────────────────────────────── */}
-      {selectedRescate && (
-        <ModalOverlay onPress={closeModal}>
-          <TouchableWithoutFeedback onPress={(e) => e.stopPropagation()}>
-            <FloatingCard>
+      <Modal
+        visible={!!selectedRescate}
+        transparent
+        animationType="fade"
+        onRequestClose={closeModal}
+      >
+        <ModalCenteredView>
+          <ModalBackdrop onPress={closeModal} />
 
-              {/* ── Header fijo: avatar + nombre + chip ── */}
-              <ModalHeader>
-                <CloseModalButton onPress={closeModal}>
-                  <Ionicons name="close" size={17} color={colors.textSecondary} />
+          {selectedRescate && (
+            <FloatingCard dark={isDark}>
+              <ModalHeader dark={isDark}>
+                <HeaderCornerAvatar dark={isDark}>
+                  <HeaderCornerEmoji>{getAnimalInitial(selectedRescate.descripcion)}</HeaderCornerEmoji>
+                </HeaderCornerAvatar>
+
+                <CloseModalButton dark={isDark} onPress={closeModal}>
+                  <Ionicons
+                    name="close"
+                    size={18}
+                    color={isDark ? '#cbd5e1' : colors.textSecondary}
+                  />
                 </CloseModalButton>
 
-                <AnimalAvatar>
-                  <AnimalInitial>{getAnimalInitial(selectedRescate.descripcion)}</AnimalInitial>
-                </AnimalAvatar>
-
-                <AnimalName numberOfLines={2}>
-                  {selectedRescate.descripcion?.split(' ').slice(0, 6).join(' ')}
-                </AnimalName>
-
                 <StatusChip estado="pendiente">
-                  <StatusText>Necesita ayuda</StatusText>
+                  <StatusText>{t('rescues.active.needs_help')}</StatusText>
                 </StatusChip>
               </ModalHeader>
 
-              {/* ── Zona scrollable: descripción + datos + ruta ── */}
-              <ModalScrollArea>
-                <InfoSection>
-                  {/* Descripción completa */}
-                  <DescriptionText>{selectedRescate.descripcion}</DescriptionText>
+              <ModalScrollArea
+                showsVerticalScrollIndicator
+                nestedScrollEnabled
+                contentContainerStyle={{ paddingBottom: 22 }}
+              >
+                <ModalSection>
+                  <ModalSectionTitle dark={isDark}>{t('rescues.active.publication')}</ModalSectionTitle>
+                                    <DescriptionText dark={isDark}>
+                    {selectedRescate.descripcion || t('rescues.active.no_description')}
+                  </DescriptionText>
+                </ModalSection>
 
-                  <View style={{ height: 12 }} />
+                <Divider dark={isDark} />
+
+                <ModalSection>
+                  <ModalSectionTitle dark={isDark}>{t('rescues.active.details')}</ModalSectionTitle>
 
                   <InfoRow>
                     <InfoIcon>📍</InfoIcon>
-                    <InfoText>
-                      {calcularDistancia(
-                        userLocation.latitude,
-                        userLocation.longitude,
-                        selectedRescate.ubicacion.lat,
-                        selectedRescate.ubicacion.lng
-                      ).toFixed(1)} km de distancia
+                    <InfoText dark={isDark}>
+                      {t('rescues.active.distance_text', {
+                        distance: calcularDistancia(
+                          userLocation.latitude,
+                          userLocation.longitude,
+                          selectedRescate.ubicacion.lat,
+                          selectedRescate.ubicacion.lng
+                        ).toFixed(1),
+                      })}
                     </InfoText>
                   </InfoRow>
+
                   <InfoRow>
                     <InfoIcon>🕒</InfoIcon>
-                    <InfoText>{getTimeAgo(selectedRescate.fechaOriginal)}</InfoText>
-                  </InfoRow>
-                  <InfoRow>
-                    <InfoIcon>👤</InfoIcon>
-                    <InfoText>{selectedRescate.creador || 'Usuario anónimo'}</InfoText>
-                  </InfoRow>
-                  <InfoRow>
-                    <InfoIcon>📞</InfoIcon>
-                    <InfoText>{obtenerTextoContacto(selectedRescate)}</InfoText>
+                    <InfoText dark={isDark}>{getTimeAgo(selectedRescate.fechaOriginal)}</InfoText>
                   </InfoRow>
 
-                  {/* Info de ruta */}
+                  <InfoRow>
+                    <InfoIcon>👤</InfoIcon>
+                    <InfoText dark={isDark}>
+                      {selectedRescate.creador || t('rescues.active.anonymous_user')}
+                    </InfoText>
+                  </InfoRow>
+
+                  <InfoRow>
+                    <InfoIcon>📞</InfoIcon>
+                    <InfoText dark={isDark}>{obtenerTextoContacto(selectedRescate)}</InfoText>
+                  </InfoRow>
+                </ModalSection>
+
+                <Divider dark={isDark} />
+
+                <ModalSection>
+                  <ModalSectionTitle dark={isDark}>
+                    {t('rescues.active.how_to_get_there')}
+                  </ModalSectionTitle>
+
                   {routeInfo && (
-                    <RouteInfoContainer>
-                      <RouteInfoText>
-                        📍 {routeInfo.distance} · ⏱️ {routeInfo.duration} · {TRANSPORT_MODES[selectedTransport]?.label}
+                    <RouteInfoContainer dark={isDark}>
+                      <RouteInfoText dark={isDark}>
+                        📍 {routeInfo.distance} · ⏱️ {routeInfo.duration} ·{' '}
+                        {TRANSPORT_MODES[selectedTransport]?.label}
                       </RouteInfoText>
                     </RouteInfoContainer>
                   )}
 
-                  {/* Modos de transporte */}
                   <TransportModes>
                     {Object.entries(TRANSPORT_MODES).map(([mode, config]) =>
                       renderTransportMode(mode, config)
                     )}
                   </TransportModes>
+                </ModalSection>
 
-                  {/* Cargando ruta */}
-                  {loadingRoute && (
-                    <LoadingRouteContainer>
-                      <ActivityIndicator size="small" color={colors.primary} />
-                      <LoadingText style={{ marginTop: 0, marginLeft: 8 }}>
-                        Calculando ruta...
-                      </LoadingText>
-                    </LoadingRouteContainer>
-                  )}
-
-                  <View style={{ height: 8 }} />
-                </InfoSection>
+                {loadingRoute && (
+                  <LoadingRouteContainer>
+                    <ActivityIndicator size="small" color={colors.primary} />
+                    <LoadingText dark={isDark} style={{ marginTop: 0, marginLeft: 8 }}>
+                      {t('rescues.active.calculating_route')}
+                    </LoadingText>
+                  </LoadingRouteContainer>
+                )}
               </ModalScrollArea>
 
-              {/* ── Footer fijo: botones de contacto + acción ── */}
-              <ModalFooter>
-                {/* Botones de contacto opcionales */}
+              <ModalFooter dark={isDark}>
                 {(selectedRescate?.contacto?.whatsapp || selectedRescate?.contacto?.email) && (
                   <ContactButtons>
                     {selectedRescate?.contacto?.whatsapp && (
                       <HelpButton
                         style={{ backgroundColor: '#25D366' }}
-                        onPress={() => abrirWhatsApp(selectedRescate.contacto.whatsapp, selectedRescate)}
+                        onPress={() =>
+                          abrirWhatsApp(selectedRescate.contacto.whatsapp, selectedRescate)
+                        }
                       >
                         <ButtonText primary>WhatsApp</ButtonText>
                       </HelpButton>
                     )}
+
                     {selectedRescate?.contacto?.email && (
                       <HelpButton
                         style={{ backgroundColor: '#3b82f6' }}
                         onPress={() => abrirCorreo(selectedRescate.contacto.email, selectedRescate)}
                       >
-                        <ButtonText primary>Correo</ButtonText>
+                        <ButtonText primary>{t('rescues.active.email_button')}</ButtonText>
                       </HelpButton>
                     )}
                   </ContactButtons>
                 )}
 
-                {/* Botones principales */}
                 <ActionButtons>
-                  <HelpButton onPress={() => handleAceptarRescate(selectedRescate)}>
-                    <ButtonText primary>Ayudar ahora</ButtonText>
+                  <HelpButton
+                    style={{ backgroundColor: colors.primary }}
+                    onPress={() => handleAceptarRescate(selectedRescate)}
+                  >
+                    <ButtonText primary>{t('rescues.active.help_now')}</ButtonText>
                   </HelpButton>
-                  <CancelButton onPress={() => handleRechazarRescate(selectedRescate.id)}>
-                    <ButtonText>No puedo</ButtonText>
+
+                  <CancelButton
+                    dark={isDark}
+                    onPress={() => handleRechazarRescate(selectedRescate.id)}
+                  >
+                    <ButtonText dark={isDark}>{t('rescues.active.cant_help')}</ButtonText>
                   </CancelButton>
                 </ActionButtons>
               </ModalFooter>
-
             </FloatingCard>
-          </TouchableWithoutFeedback>
-        </ModalOverlay>
-      )}
-
-      {/* ─── Bottom sheet ───────────────────────────────────────── */}
-      <BottomSheet>
-        <SheetHandle />
-        <NavigationControls>
-          <SheetTitle>Rescates activos ({listaRescates.length})</SheetTitle>
-          {showDirections && (
-            <NavigationButton onPress={clearRoute}>
-              <Ionicons name="close" size={18} color={colors.error} />
-            </NavigationButton>
           )}
-        </NavigationControls>
+        </ModalCenteredView>
+      </Modal>
 
-        <RescatesList>
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#3a9e97']} />
-            }
-          >
-            {listaRescates.length > 0 ? (
-              listaRescates.map((rescate, index) => renderRescateCard(rescate, index))
-            ) : (
-              <EmptyState>
-                <EmptyIcon>🎉</EmptyIcon>
-                <EmptyTitle>No hay rescates pendientes</EmptyTitle>
-                <EmptySubtitle>Todos los animalitos están seguros por ahora.</EmptySubtitle>
-              </EmptyState>
-            )}
-          </ScrollView>
-        </RescatesList>
+      <BottomSheet dark={isDark}>
+        <SheetTitle dark={isDark}>
+          {t('rescues.active.sheet_title', { count: listaRescates.length })}
+        </SheetTitle>
       </BottomSheet>
     </Container>
   );

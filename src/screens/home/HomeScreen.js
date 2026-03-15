@@ -13,10 +13,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getMisPerfiles } from '../../services/perfilMascotaService';
+import { getMisPerfiles, getContextoClinicaPerfil } from '../../services/perfilMascotaService';
 import { useFocusEffect } from '@react-navigation/native';
 import { getUnreadCount } from '../../services/notificationInboxService';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
 
 import {
   Container,
@@ -65,14 +67,18 @@ import {
 
 const HomeScreen = ({ navigation }) => {
   const { isGuest, user } = useAuth();
+  const { t } = useTranslation();
+  const { isDarkMode, themeColors } = useSettings();
 
-  const animateScale = useRef(new Animated.Value(0.9)).current;
+  const animateScale = useRef(new Animated.Value(0.96)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideUpAnim = useRef(new Animated.Value(50)).current;
+  const slideUpAnim = useRef(new Animated.Value(30)).current;
 
   const [perfilesMascotas, setPerfilesMascotas] = useState([]);
   const [perfilActivo, setPerfilActivo] = useState(null);
+  const [contextoClinica, setContextoClinica] = useState(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [clinicModalVisible, setClinicModalVisible] = useState(false);
   const [loading, setLoading] = useState(!isGuest);
   const [error, setError] = useState(null);
   const [notifications, setNotifications] = useState(0);
@@ -87,12 +93,12 @@ const HomeScreen = ({ navigation }) => {
       }),
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 800,
+        duration: 500,
         useNativeDriver: true,
       }),
       Animated.timing(slideUpAnim, {
         toValue: 0,
-        duration: 700,
+        duration: 450,
         useNativeDriver: true,
       }),
     ]).start();
@@ -104,6 +110,21 @@ const HomeScreen = ({ navigation }) => {
       setNotifications(count);
     } catch {
       setNotifications(0);
+    }
+  };
+
+  const cargarContextoClinica = async (perfilId) => {
+    try {
+      if (!perfilId) {
+        setContextoClinica(null);
+        return;
+      }
+
+      const data = await getContextoClinicaPerfil(perfilId);
+      setContextoClinica(data);
+    } catch (err) {
+      console.error('Error cargando contexto clínica:', err);
+      setContextoClinica(null);
     }
   };
 
@@ -130,15 +151,16 @@ const HomeScreen = ({ navigation }) => {
           perfilAEstablecer.id.toString()
         );
 
+        await cargarContextoClinica(perfilAEstablecer.id);
         startAnimations();
       } else {
-        Alert.alert('No tienes mascotas', 'Vamos a registrar tu primera mascota.', [
+        Alert.alert(t('home.no_pets_title'), t('home.no_pets_message'), [
           { text: 'OK', onPress: () => navigation.replace('RegistroMascota') },
         ]);
       }
     } catch (err) {
       console.error('Error al cargar perfiles de mascota:', err);
-      setError('No se pudo obtener la información de tus mascotas.');
+      setError(t('home.profiles_error'));
     } finally {
       setLoading(false);
     }
@@ -158,7 +180,7 @@ const HomeScreen = ({ navigation }) => {
     });
 
     return unsubscribe;
-  }, [navigation, isGuest]);
+  }, [navigation, isGuest, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -171,15 +193,22 @@ const HomeScreen = ({ navigation }) => {
   const cambiarPerfilActivo = async (mascota) => {
     setPerfilActivo(mascota);
     await AsyncStorage.setItem('perfilActivoId', mascota.id.toString());
+    await cargarContextoClinica(mascota.id);
     setModalVisible(false);
+  };
+
+  const abrirModalClinica = () => {
+    setClinicModalVisible(true);
   };
 
   if (!isGuest && loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f4f7f9' }}>
-        <CenteredContainer>
+      <SafeAreaView style={{ flex: 1, backgroundColor: themeColors.background }}>
+        <CenteredContainer dark={isDarkMode}>
           <ActivityIndicator size="large" color="#42a8a1" />
-          <Text style={{ marginTop: 10, color: '#888' }}>Cargando perfiles...</Text>
+          <Text style={{ marginTop: 10, color: themeColors.textSecondary }}>
+            {t('home.loading_profiles')}
+          </Text>
         </CenteredContainer>
       </SafeAreaView>
     );
@@ -187,9 +216,9 @@ const HomeScreen = ({ navigation }) => {
 
   if (!isGuest && error) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f4f7f9' }}>
-        <CenteredContainer>
-          <Text style={{ color: 'red', textAlign: 'center' }}>{error}</Text>
+      <SafeAreaView style={{ flex: 1, backgroundColor: themeColors.background }}>
+        <CenteredContainer dark={isDarkMode}>
+          <Text style={{ color: themeColors.danger, textAlign: 'center' }}>{error}</Text>
         </CenteredContainer>
       </SafeAreaView>
     );
@@ -197,10 +226,10 @@ const HomeScreen = ({ navigation }) => {
 
   if (!isGuest && !perfilActivo) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f4f7f9' }}>
-        <CenteredContainer>
-          <Text style={{ color: '#888', textAlign: 'center' }}>
-            No hay perfil de mascota para mostrar.
+      <SafeAreaView style={{ flex: 1, backgroundColor: themeColors.background }}>
+        <CenteredContainer dark={isDarkMode}>
+          <Text style={{ color: themeColors.textSecondary, textAlign: 'center' }}>
+            {t('home.no_pet_profile')}
           </Text>
         </CenteredContainer>
       </SafeAreaView>
@@ -211,29 +240,25 @@ const HomeScreen = ({ navigation }) => {
     const guestCardsData = [
       {
         icon: 'bullhorn',
-        title: 'Reportar animalito',
-        description: 'Publica si viste un animalito que necesita ayuda',
+        title: t('home.guest_card_report_title'),
+        description: t('home.guest_card_report_description'),
         color: ['#42a8a1', '#5dc1b9'],
         screen: 'Yo Rescato',
       },
       {
         icon: 'search-location',
-        title: 'Ver rescates',
-        description: 'Mira publicaciones y casos activos de rescate',
+        title: t('home.guest_card_rescues_title'),
+        description: t('home.guest_card_rescues_description'),
         color: ['#5dc1b9', '#8ae0db'],
         screen: 'Ver Rescates',
       },
     ];
 
     return (
-      <Container>
+      <Container dark={isDarkMode}>
         <StatusBar style="light" backgroundColor="#42a8a1" />
 
-        <GradientHeader
-          colors={['#42a8a1', '#5dc1b9']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-        >
+        <GradientHeader colors={['#42a8a1', '#5dc1b9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
           <SafeAreaView>
             <HeaderContent>
               <HeaderRow>
@@ -247,7 +272,7 @@ const HomeScreen = ({ navigation }) => {
               </HeaderRow>
 
               <HeaderSubCont>
-                <HeaderSubtitle>Modo rescate solidario</HeaderSubtitle>
+                <HeaderSubtitle>{t('home.guest_header_subtitle')}</HeaderSubtitle>
               </HeaderSubCont>
             </HeaderContent>
           </SafeAreaView>
@@ -260,15 +285,17 @@ const HomeScreen = ({ navigation }) => {
               transform: [{ translateY: slideUpAnim }],
             }}
           >
-            <WelcomeSection>
+            <WelcomeSection dark={isDarkMode}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <WelcomeMessage>¡Hola, {user?.nombre || 'Invitado'}!</WelcomeMessage>
-                <WelcomeName>
-                  Gracias por ayudar. Desde aquí puedes reportar animalitos y ver rescates activos.
+                <WelcomeMessage dark={isDarkMode}>
+                  {t('home.guest_welcome_message', { name: user?.nombre || t('drawer.guest') })}
+                </WelcomeMessage>
+                <WelcomeName dark={isDarkMode}>
+                  {t('home.guest_welcome_name')}
                 </WelcomeName>
               </View>
 
-              <PetAvatarContainer activeOpacity={1}>
+              <PetAvatarContainer activeOpacity={1} dark={isDarkMode}>
                 <PetAvatar
                   source={{
                     uri: 'https://cdn-icons-png.flaticon.com/512/149/149071.png',
@@ -289,19 +316,16 @@ const HomeScreen = ({ navigation }) => {
                   <Card
                     onPress={() => navigation.navigate(card.screen, card.params || {})}
                     activeOpacity={0.9}
+                    dark={isDarkMode}
                   >
-                    <CardGradient
-                      colors={card.color}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
+                    <CardGradient colors={card.color} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                       <CardIcon>
                         <FontAwesome5 name={card.icon} size={28} color="#fff" />
                       </CardIcon>
                     </CardGradient>
-                    <CardContent>
-                      <CardTitle>{card.title}</CardTitle>
-                      <CardDescription>{card.description}</CardDescription>
+                    <CardContent dark={isDarkMode}>
+                      <CardTitle dark={isDarkMode}>{card.title}</CardTitle>
+                      <CardDescription dark={isDarkMode}>{card.description}</CardDescription>
                     </CardContent>
                   </Card>
                 </Animated.View>
@@ -313,19 +337,18 @@ const HomeScreen = ({ navigation }) => {
     );
   }
 
-  const especieLimpia = perfilActivo.especie
-    ? perfilActivo.especie.toLowerCase().trim()
-    : '';
+  const especieLimpia = perfilActivo.especie ? perfilActivo.especie.toLowerCase().trim() : '';
   const esPerro = especieLimpia === 'canino' || especieLimpia === 'perro';
   const tieneCollar = !!perfilActivo.collar_id;
+  const tieneClinica = !!contextoClinica?.clinica?.id;
 
   const cardsData = [
     ...(esPerro && tieneCollar
       ? [
           {
             icon: 'thermometer-half',
-            title: 'Ver collar',
-            description: 'Monitoreo en tiempo real',
+            title: t('home.card_collar_title'),
+            description: t('home.card_collar_description'),
             color: ['#42a8a1', '#5dc1b9'],
             screen: 'Collar',
             params: { mascotaId: perfilActivo.id },
@@ -334,29 +357,25 @@ const HomeScreen = ({ navigation }) => {
       : []),
     {
       icon: 'user-alt',
-      title: 'Mi perfil',
-      description: 'Tu info y la de tus mascotas',
+      title: t('home.card_profile_title'),
+      description: t('home.card_profile_description'),
       color: ['#5dc1b9', '#8ae0db'],
       screen: 'Profile',
     },
     {
       icon: 'cog',
-      title: 'Ajustes',
-      description: 'Configurar app',
+      title: t('home.card_settings_title'),
+      description: t('home.card_settings_description'),
       color: ['#239089', '#42a8a1'],
       screen: 'Ajustes',
     },
   ];
 
   return (
-    <Container>
+    <Container dark={isDarkMode}>
       <StatusBar style="light" backgroundColor="#42a8a1" />
 
-      <GradientHeader
-        colors={['#42a8a1', '#5dc1b9']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-      >
+      <GradientHeader colors={['#42a8a1', '#5dc1b9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
         <SafeAreaView>
           <HeaderContent>
             <HeaderRow>
@@ -369,7 +388,7 @@ const HomeScreen = ({ navigation }) => {
               <TouchableOpacity onPress={() => navigation.navigate('Notificaciones')}>
                 <Ionicons name="notifications" size={26} color="#fff" />
                 {notifications > 0 && (
-                  <NotificationBadge>
+                  <NotificationBadge dark={isDarkMode}>
                     <NotificationText>{notifications}</NotificationText>
                   </NotificationBadge>
                 )}
@@ -377,7 +396,7 @@ const HomeScreen = ({ navigation }) => {
             </HeaderRow>
 
             <HeaderSubCont>
-              <HeaderSubtitle>Cuidamos a tu mejor amigo</HeaderSubtitle>
+              <HeaderSubtitle>{t('home.header_subtitle')}</HeaderSubtitle>
             </HeaderSubCont>
           </HeaderContent>
         </SafeAreaView>
@@ -385,13 +404,15 @@ const HomeScreen = ({ navigation }) => {
 
       <Content showsVerticalScrollIndicator={false}>
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideUpAnim }] }}>
-          <WelcomeSection>
+          <WelcomeSection dark={isDarkMode}>
             <View>
-              <WelcomeMessage>¡Hola de nuevo!</WelcomeMessage>
-              <WelcomeName>{perfilActivo.nombre}, ¿listo para la acción?</WelcomeName>
+              <WelcomeMessage dark={isDarkMode}>{t('home.welcome_back')}</WelcomeMessage>
+              <WelcomeName dark={isDarkMode}>
+                {t('home.ready_for_action', { name: perfilActivo.nombre })}
+              </WelcomeName>
             </View>
 
-            <PetAvatarContainer onPress={() => setModalVisible(true)}>
+            <PetAvatarContainer onPress={() => setModalVisible(true)} dark={isDarkMode}>
               <PetAvatar
                 source={{
                   uri:
@@ -399,7 +420,7 @@ const HomeScreen = ({ navigation }) => {
                     'https://cdn-icons-png.flaticon.com/512/616/616554.png',
                 }}
               />
-              <ChangePetIcon>
+              <ChangePetIcon dark={isDarkMode}>
                 <Ionicons name="swap-horizontal" size={14} color="#fff" />
               </ChangePetIcon>
             </PetAvatarContainer>
@@ -414,19 +435,16 @@ const HomeScreen = ({ navigation }) => {
                 <Card
                   onPress={() => navigation.navigate(card.screen, card.params || {})}
                   activeOpacity={0.9}
+                  dark={isDarkMode}
                 >
-                  <CardGradient
-                    colors={card.color}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                  >
+                  <CardGradient colors={card.color} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
                     <CardIcon>
                       <FontAwesome5 name={card.icon} size={28} color="#fff" />
                     </CardIcon>
                   </CardGradient>
-                  <CardContent>
-                    <CardTitle>{card.title}</CardTitle>
-                    <CardDescription>{card.description}</CardDescription>
+                  <CardContent dark={isDarkMode}>
+                    <CardTitle dark={isDarkMode}>{card.title}</CardTitle>
+                    <CardDescription dark={isDarkMode}>{card.description}</CardDescription>
                   </CardContent>
                 </Card>
               </Animated.View>
@@ -436,39 +454,41 @@ const HomeScreen = ({ navigation }) => {
       </Content>
 
       <FooterContainer>
-        <BottomNavigation>
+        <BottomNavigation dark={isDarkMode}>
           <NavButton active={true}>
             <Ionicons name="home" size={24} color="#42a8a1" />
-            <NavButtonText active={true}>Inicio</NavButtonText>
+            <NavButtonText active={true} dark={isDarkMode}>{t('home.bottom_home')}</NavButtonText>
           </NavButton>
 
           <NavButton onPress={() => navigation.navigate('Reportes')}>
-            <Ionicons name="document-text-outline" size={24} color="#999" />
-            <NavButtonText>Reportes</NavButtonText>
+            <Ionicons name="document-text-outline" size={24} color={isDarkMode ? '#94a3b8' : '#999'} />
+            <NavButtonText dark={isDarkMode}>{t('home.bottom_reports')}</NavButtonText>
           </NavButton>
 
           <NavButton style={{ opacity: 0 }} />
 
           <NavButton onPress={() => navigation.navigate('Eventos')}>
-            <Ionicons name="calendar" size={24} color="#999" />
-            <NavButtonText>Eventos</NavButtonText>
+            <Ionicons name="calendar" size={24} color={isDarkMode ? '#94a3b8' : '#999'} />
+            <NavButtonText dark={isDarkMode}>{t('home.bottom_events')}</NavButtonText>
           </NavButton>
 
           <NavButton onPress={() => navigation.navigate('Adiestramiento')}>
-            <Ionicons name="paw" size={24} color="#999" />
-            <NavButtonText>Adiestrar</NavButtonText>
+            <Ionicons name="paw" size={24} color={isDarkMode ? '#94a3b8' : '#999'} />
+            <NavButtonText dark={isDarkMode}>{t('home.bottom_training')}</NavButtonText>
           </NavButton>
         </BottomNavigation>
 
-        <QuickActionButton onPress={() => navigation.navigate('AgregarMascota')}>
+        <QuickActionButton onPress={abrirModalClinica}>
           <ButtonNotch>
-            <Ionicons name="add" size={32} color="#fff" />
+            <Ionicons name="business-outline" size={24} color="#fff" />
           </ButtonNotch>
         </QuickActionButton>
       </FooterContainer>
 
-      <ChatbotButton onPress={() => navigation.navigate('Chatbot')}>
-        <FontAwesome5 name="robot" size={26} color="#fff" />
+      <ChatbotButton>
+        <TouchableOpacity onPress={() => navigation.navigate('Chatbot')}>
+          <FontAwesome5 name="robot" size={26} color="#fff" />
+        </TouchableOpacity>
       </ChatbotButton>
 
       <Modal
@@ -478,11 +498,11 @@ const HomeScreen = ({ navigation }) => {
         onRequestClose={() => setModalVisible(false)}
       >
         <ModalOverlay onPressOut={() => setModalVisible(false)}>
-          <ModalContentContainer>
+          <ModalContentContainer dark={isDarkMode}>
             <ModalHeader>
-              <ModalTitle>Selecciona una mascota</ModalTitle>
+              <ModalTitle dark={isDarkMode}>{t('home.select_pet')}</ModalTitle>
               <CloseModalButton onPress={() => setModalVisible(false)}>
-                <Ionicons name="close-circle" size={28} color="#ccc" />
+                <Ionicons name="close-circle" size={28} color={isDarkMode ? '#94a3b8' : '#ccc'} />
               </CloseModalButton>
             </ModalHeader>
 
@@ -493,6 +513,7 @@ const HomeScreen = ({ navigation }) => {
                 <PetSelectItem
                   onPress={() => cambiarPerfilActivo(item)}
                   isActive={item.id === perfilActivo.id}
+                  dark={isDarkMode}
                 >
                   <PetSelectAvatar
                     source={{
@@ -501,7 +522,7 @@ const HomeScreen = ({ navigation }) => {
                         'https://cdn-icons-png.flaticon.com/512/616/616554.png',
                     }}
                   />
-                  <PetSelectName>{item.nombre}</PetSelectName>
+                  <PetSelectName dark={isDarkMode}>{item.nombre}</PetSelectName>
                   {item.id === perfilActivo.id && (
                     <Ionicons
                       name="checkmark-circle"
@@ -515,14 +536,151 @@ const HomeScreen = ({ navigation }) => {
             />
 
             <AddPetButton
+              dark={isDarkMode}
               onPress={() => {
                 setModalVisible(false);
                 navigation.navigate('AgregarMascota');
               }}
             >
-              <Ionicons name="add-circle-outline" size={24} color="#388e3c" />
-              <AddPetButtonText>Añadir otra mascota</AddPetButtonText>
+              <Ionicons name="add-circle-outline" size={24} color={isDarkMode ? '#86efac' : '#388e3c'} />
+              <AddPetButtonText dark={isDarkMode}>{t('home.add_another_pet')}</AddPetButtonText>
             </AddPetButton>
+          </ModalContentContainer>
+        </ModalOverlay>
+      </Modal>
+
+      <Modal
+        visible={clinicModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setClinicModalVisible(false)}
+      >
+        <ModalOverlay onPressOut={() => setClinicModalVisible(false)}>
+          <ModalContentContainer dark={isDarkMode}>
+            <ModalHeader>
+              <ModalTitle dark={isDarkMode}>{t('home.clinic_info')}</ModalTitle>
+              <CloseModalButton onPress={() => setClinicModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color={isDarkMode ? '#94a3b8' : '#ccc'} />
+              </CloseModalButton>
+            </ModalHeader>
+
+            {tieneClinica ? (
+              <View
+                style={{
+                  backgroundColor: isDarkMode ? '#052e2b' : '#ecfdf5',
+                  borderRadius: 18,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: isDarkMode ? '#0f766e' : '#a7f3d0',
+                  marginBottom: 16,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+                  <Ionicons name="business" size={20} color={isDarkMode ? '#99f6e4' : '#065f46'} />
+                  <Text
+                    style={{
+                      marginLeft: 8,
+                      fontSize: 16,
+                      fontWeight: '700',
+                      color: isDarkMode ? '#ccfbf1' : '#065f46',
+                    }}
+                  >
+                    {t('home.linked_clinic')}
+                  </Text>
+                </View>
+
+                <Text
+                  style={{
+                    color: isDarkMode ? '#f0fdfa' : '#065f46',
+                    fontSize: 15,
+                    fontWeight: '700',
+                    marginBottom: 6,
+                  }}
+                >
+                  {contextoClinica?.clinica?.nombre}
+                </Text>
+
+                <Text
+                  style={{
+                    color: isDarkMode ? '#99f6e4' : '#047857',
+                    fontSize: 14,
+                    lineHeight: 20,
+                  }}
+                >
+                  {contextoClinica?.clinica?.direccion || t('home.no_address_registered')}
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={{
+                  backgroundColor: isDarkMode ? '#3b1d0a' : '#fff7ed',
+                  borderRadius: 18,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: isDarkMode ? '#92400e' : '#fdba74',
+                  marginBottom: 16,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+                  <Text
+                    style={{
+                      marginLeft: 8,
+                      fontSize: 16,
+                      fontWeight: '700',
+                      color: isDarkMode ? '#fdba74' : '#9a3412',
+                    }}
+                  >
+                    {t('home.not_belongs_clinic')}
+                  </Text>
+                </View>
+
+                <Text
+                  style={{
+                    color: isDarkMode ? '#fed7aa' : '#9a3412',
+                    fontSize: 14,
+                    lineHeight: 21,
+                  }}
+                >
+                  {contextoClinica?.mensaje || t('home.not_belongs_clinic_message')}
+                </Text>
+              </View>
+            )}
+
+            {tieneClinica ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setClinicModalVisible(false);
+                  navigation.navigate('Teleconsulta');
+                }}
+                style={{
+                  backgroundColor: '#42a8a1',
+                  paddingVertical: 13,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>
+                  {t('home.go_to_televet')}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => {
+                  setClinicModalVisible(false);
+                  navigation.navigate('AgregarMascota');
+                }}
+                style={{
+                  backgroundColor: '#f59e0b',
+                  paddingVertical: 13,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>
+                  {t('home.link_pet_or_collar')}
+                </Text>
+              </TouchableOpacity>
+            )}
           </ModalContentContainer>
         </ModalOverlay>
       </Modal>

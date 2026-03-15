@@ -1,5 +1,3 @@
-// src/styles/RegistroMascotaStyles.js  MAS MASCOTAS 
-
 import styled from 'styled-components/native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -13,11 +11,18 @@ const colors = {
   textTertiary: '#9ca3af',
   border: '#e5e7eb',
   shadow: 'rgba(0, 0, 0, 0.05)',
+
+  darkBackground: '#0f172a',
+  darkSurface: '#1e293b',
+  darkTextPrimary: '#f1f5f9',
+  darkTextSecondary: '#94a3b8',
+  darkTextTertiary: '#94a3b8',
+  darkBorder: '#334155',
 };
 
 export const ScreenContainer = styled.ScrollView.attrs({
   contentContainerStyle: {
-    paddingBottom: 70, // más espacio para que el teclado no tape el botón
+    paddingBottom: 70,
     paddingHorizontal: 24,
     paddingTop: 10,
   },
@@ -25,7 +30,7 @@ export const ScreenContainer = styled.ScrollView.attrs({
   keyboardShouldPersistTaps: 'handled',
 })`
   flex: 1;
-  background-color: ${colors.background};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkBackground : colors.background)};
 `;
 
 export const HeaderContainer = styled.View`
@@ -37,13 +42,13 @@ export const HeaderContainer = styled.View`
 export const Title = styled.Text`
   font-size: 26px;
   font-weight: 700;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   text-align: center;
 `;
 
 export const Subtitle = styled.Text`
   font-size: 16px;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   text-align: center;
   margin-top: 8px;
   line-height: 22px;
@@ -56,19 +61,17 @@ export const FormSection = styled.View`
 export const Label = styled.Text`
   font-size: 15px;
   font-weight: 600;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   margin-bottom: 10px;
 `;
 
 export const InputContainer = styled.View`
   flex-direction: row;
   align-items: center;
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-radius: 12px;
-  border: 1px solid ${colors.border};
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   padding-horizontal: 15px;
-
-  /* sombras suaves */
   shadow-color: #000;
   shadow-opacity: 0.06;
   shadow-radius: 10px;
@@ -76,21 +79,20 @@ export const InputContainer = styled.View`
   elevation: 2;
 `;
 
-export const Input = styled.TextInput.attrs({
-  placeholderTextColor: colors.textTertiary,
-})`
+export const Input = styled.TextInput.attrs(({ $isDark }) => ({
+  placeholderTextColor: $isDark ? colors.darkTextTertiary : colors.textTertiary,
+}))`
   flex: 1;
   height: 52px;
   font-size: 16px;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
 `;
 
 export const PickerContainer = styled.View`
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-radius: 12px;
-  border: 1px solid ${colors.border};
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   overflow: hidden;
-
   shadow-color: #000;
   shadow-opacity: 0.06;
   shadow-radius: 10px;
@@ -98,12 +100,10 @@ export const PickerContainer = styled.View`
   elevation: 2;
 `;
 
-/* Para que el campo de fecha sea “tocable” sin editar texto */
 export const DatePressable = styled.Pressable`
   width: 100%;
 `;
 
-/* Selector de especie */
 export const SpeciesSelector = styled.View`
   flex-direction: row;
   gap: 12px;
@@ -117,9 +117,10 @@ export const SpeciesButton = styled.TouchableOpacity`
   gap: 10px;
   padding: 16px;
   border-radius: 12px;
-  border: 2px solid ${props => (props.isActive ? colors.primary : colors.border)};
-  background-color: ${props => (props.isActive ? `${colors.primary}1A` : colors.surface)};
-
+  border: 2px solid ${({ isActive, $isDark }) =>
+    isActive ? colors.primary : $isDark ? colors.darkBorder : colors.border};
+  background-color: ${({ isActive, $isDark }) =>
+    isActive ? `${colors.primary}1A` : $isDark ? colors.darkSurface : colors.surface};
   shadow-color: #000;
   shadow-opacity: 0.05;
   shadow-radius: 10px;
@@ -129,17 +130,16 @@ export const SpeciesButton = styled.TouchableOpacity`
 export const SpeciesText = styled.Text`
   font-size: 16px;
   font-weight: 600;
-  color: ${props => (props.isActive ? colors.primaryDark : colors.textSecondary)};
+  color: ${({ isActive, $isDark }) =>
+    isActive ? colors.primaryDark : $isDark ? colors.darkTextSecondary : colors.textSecondary};
 `;
 
-/* Sección del collar */
 export const CollarSection = styled.View`
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-radius: 16px;
   padding: 18px;
   margin-top: 8px;
-  border: 1px solid ${colors.border};
-
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   shadow-color: #000;
   shadow-opacity: 0.06;
   shadow-radius: 12px;
@@ -150,26 +150,24 @@ export const CollarSection = styled.View`
 export const CollarTitle = styled.Text`
   font-size: 16px;
   font-weight: 700;
-  color: ${colors.primaryDark};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.primaryDark)};
   margin-bottom: 12px;
   text-align: center;
 `;
 
 export const CollarInfo = styled.Text`
   font-size: 13px;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   line-height: 18px;
   text-align: center;
   margin-top: 10px;
 `;
 
-/* Botón */
 export const SubmitButton = styled.TouchableOpacity`
   border-radius: 12px;
   margin-top: 10px;
   margin-bottom: 10px;
   overflow: hidden;
-
   shadow-color: #000;
   shadow-opacity: 0.08;
   shadow-radius: 12px;

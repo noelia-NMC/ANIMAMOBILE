@@ -1,9 +1,7 @@
-// src/screens/ClinicasMapScreen.jsx
-
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { 
+import {
   View, Text, ActivityIndicator, TouchableOpacity, FlatList,
-  Linking, Alert, AppState, Dimensions, PanResponder, Animated 
+  Linking, Alert, AppState, Dimensions, PanResponder, Animated
 } from 'react-native';
 import MapView, { Marker, PROVIDER_DEFAULT, Callout, Polyline } from 'react-native-maps';
 import * as Location from 'expo-location';
@@ -11,10 +9,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../context/SettingsContext';
 
 import { getOSMNearbyClinicas, preloadClinicas, clearClinicasCache } from '../../services/clinicaService';
-import styles from '../../styles/ClinicasMapScreenStyles';
-import { mapStyle } from '../../styles/mapStyle';
+import stylesFactory from '../../styles/ClinicasMapScreenStyles';
+import { mapStyle, darkMapStyle } from '../../styles/mapStyle';
 
 const FILTROS = {
   CERCANOS: 2000,
@@ -23,31 +23,31 @@ const FILTROS = {
 };
 
 const TRANSPORT_MODES = {
-  'driving': { 
-    icon: 'car', 
-    label: 'Auto', 
-    color: '#3b82f6', 
+  driving: {
+    icon: 'car',
+    labelKey: 'transport.auto',
+    color: '#3b82f6',
     osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
     lineDashPattern: null
   },
-  'walking': { 
-    icon: 'walk', 
-    label: 'Caminar', 
-    color: '#10b981', 
+  walking: {
+    icon: 'walk',
+    labelKey: 'transport.walk',
+    color: '#10b981',
     osrmUrl: 'https://router.project-osrm.org/route/v1/foot',
     lineDashPattern: [10, 10]
   },
-  'cycling': { 
-    icon: 'bicycle', 
-    label: 'Bicicleta', 
-    color: '#f59e0b', 
+  cycling: {
+    icon: 'bicycle',
+    labelKey: 'transport.bicycle',
+    color: '#f59e0b',
     osrmUrl: 'https://router.project-osrm.org/route/v1/bike',
     lineDashPattern: null
   },
-  'motorcycle': { 
-    icon: 'flash', 
-    label: 'Moto', 
-    color: '#8b5cf6', 
+  motorcycle: {
+    icon: 'flash',
+    labelKey: 'transport.motorcycle',
+    color: '#8b5cf6',
     osrmUrl: 'https://router.project-osrm.org/route/v1/driving',
     lineDashPattern: null
   }
@@ -56,16 +56,19 @@ const TRANSPORT_MODES = {
 const { height: screenHeight } = Dimensions.get('window');
 
 export default function ClinicasMapScreen({ navigation }) {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings?.theme === 'dark';
+  const styles = stylesFactory(isDark);
+
   const insets = useSafeAreaInsets();
   const appState = useRef(AppState.currentState);
   const loadingTimeoutRef = useRef(null);
   const mapRef = useRef(null);
-  
-  // ✅ REF SIMPLIFICADO - solo lo necesario
+
   const lastPressTime = useRef(0);
   const isProcessingSelection = useRef(false);
 
-  // Estados principales
   const [location, setLocation] = useState(null);
   const [clinicas, setClinicas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,20 +82,16 @@ export default function ClinicasMapScreen({ navigation }) {
   const [routeCoordinates, setRouteCoordinates] = useState([]);
   const [routeInfo, setRouteInfo] = useState(null);
   const [loadingRoute, setLoadingRoute] = useState(false);
-  
-  // ✅ Panel heights FIJOS para evitar bugs
+
   const collapsedHeight = 80;
   const normalHeight = screenHeight * 0.4;
   const expandedHeight = screenHeight * 0.75;
 
   const [panelHeight] = useState(new Animated.Value(normalHeight));
   const [panelState, setPanelState] = useState('normal');
-  // ✅ REMOVIDO: isPanelAnimating - simplificado
 
-  // ✅ GESTOS SIMPLIFICADOS Y RÁPIDOS
   const panResponder = PanResponder.create({
     onMoveShouldSetPanResponder: (evt, gestureState) => {
-      // ✅ MÁS SIMPLE para que funcione mejor
       return Math.abs(gestureState.dy) > 15 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx);
     },
     onPanResponderGrant: () => {
@@ -100,65 +99,56 @@ export default function ClinicasMapScreen({ navigation }) {
       panelHeight.setValue(0);
     },
     onPanResponderMove: (evt, gestureState) => {
-      // ✅ SIN RESTRICCIONES - más fluido
       panelHeight.setValue(-gestureState.dy);
     },
     onPanResponderRelease: (evt, gestureState) => {
       panelHeight.flattenOffset();
       const velocity = gestureState.vy;
       const displacement = gestureState.dy;
-      
-      // ✅ LÓGICA SIMPLE Y RÁPIDA
+
       if (velocity > 0.5 || displacement > 60) {
-        // Contraer
         animateToHeight(collapsedHeight, 'collapsed');
       } else if (velocity < -0.5 || displacement < -60) {
-        // Expandir
         animateToHeight(expandedHeight, 'expanded');
       } else {
-        // Normal
         animateToHeight(normalHeight, 'normal');
       }
     },
   });
 
-  // ✅ ANIMACIÓN RÁPIDA Y FLUIDA
   const animateToHeight = (height, state) => {
     Animated.spring(panelHeight, {
       toValue: height,
       useNativeDriver: false,
-      tension: 120,  // ✅ MÁS RÁPIDO
-      friction: 8,   // ✅ MENOS FRICCIÓN
+      tension: 120,
+      friction: 8,
     }).start();
     setPanelState(state);
   };
 
-  // ✅ FUNCIÓN DE RUTAS COMPLETAMENTE CORREGIDA
   const getRoute = async (destinationLat, destinationLng, transportMode = 'driving') => {
     if (!location || loadingRoute) {
       return;
     }
 
-    // ✅ Prevenir múltiples llamadas
     if (isProcessingSelection.current) {
       return;
     }
 
     setLoadingRoute(true);
     console.log(`🗺️ Calculando ruta ${transportMode}...`);
-    
+
     try {
       const modeConfig = TRANSPORT_MODES[transportMode];
       if (!modeConfig) {
         throw new Error('Modo de transporte no válido');
       }
 
-      // ✅ COORDENADAS CORREGIDAS - usar ubicación ACTUAL
       const currentLat = location.latitude;
       const currentLng = location.longitude;
-      
+
       const url = `${modeConfig.osrmUrl}/${currentLng},${currentLat};${destinationLng},${destinationLat}`;
-      
+
       const response = await axios.get(url, {
         params: {
           overview: 'full',
@@ -170,7 +160,7 @@ export default function ClinicasMapScreen({ navigation }) {
 
       if (response.data.routes && response.data.routes.length > 0) {
         const route = response.data.routes[0];
-        
+
         if (!route.geometry || !route.geometry.coordinates) {
           throw new Error('Ruta sin coordenadas válidas');
         }
@@ -184,15 +174,13 @@ export default function ClinicasMapScreen({ navigation }) {
           throw new Error('No se pudieron procesar las coordenadas de la ruta');
         }
 
-        // ✅ VERIFICAR que la ruta empiece desde mi ubicación
         const firstPoint = coordinates[0];
         const distanceFromStart = calcularDistancia(
-          currentLat, currentLng, 
+          currentLat, currentLng,
           firstPoint.latitude, firstPoint.longitude
         );
-        
-        // Si la ruta no empieza cerca de mi ubicación, agregar punto inicial
-        if (distanceFromStart > 100) { // 100 metros de tolerancia
+
+        if (distanceFromStart > 100) {
           coordinates.unshift({
             latitude: currentLat,
             longitude: currentLng
@@ -200,7 +188,7 @@ export default function ClinicasMapScreen({ navigation }) {
         }
 
         const distance = (route.distance / 1000).toFixed(1);
-        
+
         setRouteCoordinates(coordinates);
         setRouteInfo({
           distance: `${distance} km`,
@@ -208,21 +196,20 @@ export default function ClinicasMapScreen({ navigation }) {
         });
         setShowDirections(true);
 
-        // ✅ Ajustar vista del mapa CORRECTAMENTE
         const allCoords = [
           { latitude: currentLat, longitude: currentLng },
           { latitude: destinationLat, longitude: destinationLng },
           ...coordinates
         ];
-        
+
         setTimeout(() => {
           if (mapRef.current) {
             mapRef.current.fitToCoordinates(allCoords, {
-              edgePadding: { 
-                top: 160, 
-                right: 80, 
-                bottom: panelState === 'collapsed' ? 180 : 450, 
-                left: 80 
+              edgePadding: {
+                top: 160,
+                right: 80,
+                bottom: panelState === 'collapsed' ? 180 : 450,
+                left: 80
               },
               animated: true
             });
@@ -236,35 +223,36 @@ export default function ClinicasMapScreen({ navigation }) {
 
     } catch (error) {
       console.error('Error obteniendo ruta:', error);
-      const modeLabel = TRANSPORT_MODES[transportMode]?.label || transportMode;
+      const modeLabel = t(TRANSPORT_MODES[transportMode]?.labelKey) || transportMode;
       Alert.alert(
-        'Error de ruta', 
-        `No se pudo calcular la ruta para ${modeLabel.toLowerCase()}.\n\nVerifica tu conexión e intenta nuevamente.`
+        t('clinicas_map.route_error_title'),
+        t('clinicas_map.route_error_message', { mode: modeLabel.toLowerCase() })
       );
     } finally {
       setLoadingRoute(false);
     }
   };
 
-  // ✅ UBICACIÓN con mejor precisión
   useEffect(() => {
     let isMounted = true;
 
     const getLocationWithTimeout = async () => {
       if (!isMounted) return;
-      
+
       setLoading(true);
       setNetworkError(false);
 
       try {
         let { status } = await Location.requestForegroundPermissionsAsync();
         if (status !== 'granted') {
-          Alert.alert('Permiso denegado', 'AnimTech necesita acceso a tu ubicación para mostrarte clínicas cercanas.');
+          Alert.alert(
+            t('clinicas_map.permission_denied_title'),
+            t('clinicas_map.permission_denied_message')
+          );
           setLoading(false);
           return;
         }
 
-        // ✅ Obtener ubicación MÁS PRECISA
         const currentLocation = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
           maximumAge: 10000,
@@ -279,20 +267,19 @@ export default function ClinicasMapScreen({ navigation }) {
       } catch (error) {
         if (isMounted) {
           console.error('Error obteniendo ubicación:', error);
-          
-          // ✅ Fallback con menor precisión
+
           try {
             const fallbackLocation = await Location.getLastKnownPositionAsync({
               maxAge: 60000,
               requiredAccuracy: 1000,
             });
-            
+
             if (fallbackLocation && isMounted) {
               setLocation(fallbackLocation.coords);
               console.log('📍 Ubicación fallback:', fallbackLocation.coords.latitude, fallbackLocation.coords.longitude);
             }
           } catch (fallbackError) {
-            Alert.alert('Error', 'No se pudo obtener la ubicación.');
+            Alert.alert(t('common.error'), t('clinicas_map.location_error'));
             setLoading(false);
             setNetworkError(true);
           }
@@ -305,9 +292,8 @@ export default function ClinicasMapScreen({ navigation }) {
     return () => {
       isMounted = false;
     };
-  }, []); 
+  }, [t]);
 
-  // Carga de clínicas
   const cargarClinicas = useCallback(async (coords) => {
     if (!coords) return;
 
@@ -317,11 +303,11 @@ export default function ClinicasMapScreen({ navigation }) {
     try {
       console.log('🏥 Cargando clínicas...');
       const data = await getOSMNearbyClinicas(coords.latitude, coords.longitude);
-      
-      const filtradas = data.filter(c => 
+
+      const filtradas = data.filter(c =>
         calcularDistancia(coords.latitude, coords.longitude, c.latitude, c.longitude) <= radioSeleccionado
       );
-      
+
       setClinicas(filtradas);
       setInitialLoad(false);
       console.log(`✅ ${filtradas.length} clínicas cargadas`);
@@ -329,14 +315,17 @@ export default function ClinicasMapScreen({ navigation }) {
     } catch (err) {
       console.error('Error cargando clínicas:', err);
       setNetworkError(true);
-      
+
       if (!initialLoad) {
-        Alert.alert('Error de conexión', 'Verifica tu conexión a internet e intenta nuevamente.');
+        Alert.alert(
+          t('clinicas_map.connection_error_title'),
+          t('clinicas_map.connection_error_message')
+        );
       }
     } finally {
       setLoading(false);
     }
-  }, [radioSeleccionado, initialLoad]);
+  }, [radioSeleccionado, initialLoad, t]);
 
   useEffect(() => {
     if (location) {
@@ -344,14 +333,12 @@ export default function ClinicasMapScreen({ navigation }) {
     }
   }, [location, cargarClinicas]);
 
-  // ✅ LIMPIEZA SIMPLIFICADA
   useFocusEffect(
     useCallback(() => {
       if (location && !initialLoad) {
         preloadClinicas(location.latitude, location.longitude);
       }
-      
-      // Limpiar al salir
+
       return () => {
         console.log('🧹 Limpiando estado');
         setClinicaSeleccionada(null);
@@ -380,36 +367,32 @@ export default function ClinicasMapScreen({ navigation }) {
     return () => subscription?.remove();
   }, [location, loading, cargarClinicas]);
 
-  // Funciones auxiliares
   const calcularDistancia = (lat1, lon1, lat2, lon2) => {
-    const R = 6371e3; 
+    const R = 6371e3;
     const toRad = deg => deg * Math.PI / 180;
-    const dLat = toRad(lat2 - lat1); 
+    const dLat = toRad(lat2 - lat1);
     const dLon = toRad(lon2 - lon1);
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
-  
+
   const abrirTelefono = (numero) => {
-    // ✅ Prevenir múltiples llamadas
     const now = Date.now();
     if (now - lastPressTime.current < 2000) return;
     lastPressTime.current = now;
-    
+
     Linking.openURL(`tel:${numero}`);
   };
 
   const toggleMapType = () => {
-    // ✅ Prevenir múltiples cambios
     const now = Date.now();
     if (now - lastPressTime.current < 1000) return;
     lastPressTime.current = now;
-    
+
     setMapType(mapType === 'standard' ? 'satellite' : 'standard');
   };
 
   const togglePanel = () => {
-    // ✅ SIMPLE Y RÁPIDO
     if (panelState === 'collapsed') {
       animateToHeight(normalHeight, 'normal');
     } else {
@@ -423,24 +406,19 @@ export default function ClinicasMapScreen({ navigation }) {
     setRouteInfo(null);
   };
 
-  // ✅ FUNCIÓN SIMPLIFICADA Y RÁPIDA
   const onMarkerPress = (clinica) => {
     console.log('📍 Pin presionado:', clinica.nombre);
-    
-    // ✅ SIMPLE - solo prevenir spam
+
     const now = Date.now();
     if (now - lastPressTime.current < 500) return;
     lastPressTime.current = now;
-    
-    // ✅ Seleccionar clínica
+
     setClinicaSeleccionada(clinica);
-    
-    // ✅ Expandir panel si está colapsado
+
     if (panelState === 'collapsed') {
       animateToHeight(normalHeight, 'normal');
     }
-    
-    // ✅ Limpiar ruta anterior
+
     if (showDirections) {
       clearRoute();
     }
@@ -467,48 +445,46 @@ export default function ClinicasMapScreen({ navigation }) {
     <TouchableOpacity
       key={mode}
       onPress={() => {
-        // ✅ Prevenir múltiples presiones
         const now = Date.now();
         if (now - lastPressTime.current < 1000) return;
         lastPressTime.current = now;
-        
+
         if (loadingRoute) return;
-        
+
         setSelectedTransport(mode);
         if (clinicaSeleccionada) {
           getRoute(clinicaSeleccionada.latitude, clinicaSeleccionada.longitude, mode);
         }
       }}
       style={[
-        styles.transportBtn, 
-        selectedTransport === mode && { 
+        styles.transportBtn,
+        selectedTransport === mode && {
           backgroundColor: config.color,
-          borderColor: config.color 
+          borderColor: config.color
         }
       ]}
       disabled={loadingRoute}
       activeOpacity={0.7}
     >
-      <Ionicons 
-        name={config.icon} 
-        size={18} 
-        color={selectedTransport === mode ? '#ffffff' : config.color} 
+      <Ionicons
+        name={config.icon}
+        size={18}
+        color={selectedTransport === mode ? '#ffffff' : config.color}
       />
       <Text style={[
         styles.transportText,
         selectedTransport === mode && { color: '#ffffff' }
       ]}>
-        {config.label}
+        {t(config.labelKey)}
       </Text>
     </TouchableOpacity>
   );
 
   const reintentar = () => {
-    // ✅ Prevenir múltiples intentos
     const now = Date.now();
     if (now - lastPressTime.current < 2000) return;
     lastPressTime.current = now;
-    
+
     setNetworkError(false);
     if (location) {
       cargarClinicas(location);
@@ -520,11 +496,11 @@ export default function ClinicasMapScreen({ navigation }) {
       <View style={styles.centered}>
         <ActivityIndicator size="large" color="#42a8a1" />
         <Text style={styles.loadingText}>
-          {!location ? 'Obteniendo tu ubicación...' : 'Cargando clínicas cercanas...'}
+          {!location ? t('clinicas_map.loading_location') : t('clinicas_map.loading_clinics')}
         </Text>
         {networkError && (
           <TouchableOpacity style={styles.retryButton} onPress={reintentar}>
-            <Text style={styles.retryText}>Reintentar</Text>
+            <Text style={styles.retryText}>{t('clinicas_map.retry')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -538,7 +514,7 @@ export default function ClinicasMapScreen({ navigation }) {
         style={styles.map}
         provider={PROVIDER_DEFAULT}
         mapType={mapType}
-        customMapStyle={mapType === 'standard' ? mapStyle : undefined}
+        customMapStyle={mapType === 'standard' ? (isDark ? darkMapStyle : mapStyle) : undefined}
         region={{
           latitude: location.latitude,
           longitude: location.longitude,
@@ -551,23 +527,21 @@ export default function ClinicasMapScreen({ navigation }) {
         showsCompass={false}
         loadingEnabled={true}
         loadingIndicatorColor="#42a8a1"
-        loadingBackgroundColor="#f4f7f9"
+        loadingBackgroundColor={isDark ? '#0f172a' : '#f4f7f9'}
         onPress={() => {
-          // ✅ SIMPLE - limpiar selección
           if (clinicaSeleccionada && !showDirections) {
             setClinicaSeleccionada(null);
           }
         }}
       >
-        {/* ✅ Marcadores optimizados */}
         {clinicas.map((clinica) => (
           <Marker
             key={clinica.id}
             coordinate={{ latitude: clinica.latitude, longitude: clinica.longitude }}
-            pinColor={clinicaSeleccionada?.id === clinica.id ? "#f59e0b" : "#2d6e68"}
+            pinColor={clinicaSeleccionada?.id === clinica.id ? '#f59e0b' : '#2d6e68'}
             onPress={() => onMarkerPress(clinica)}
           >
-            <Callout 
+            <Callout
               style={styles.callout}
               onPress={() => onMarkerPress(clinica)}
             >
@@ -576,20 +550,19 @@ export default function ClinicasMapScreen({ navigation }) {
                   {clinica.nombre}
                 </Text>
                 <Text style={styles.calloutDescription} numberOfLines={1}>
-                  {clinica.direccion || 'Sin dirección'}
+                  {clinica.direccion || t('clinicas_map.no_address')}
                 </Text>
                 {clinica.telefono && (
                   <Text style={styles.calloutPhone}>
                     📞 {clinica.telefono}
                   </Text>
                 )}
-                <Text style={styles.calloutActionText}>Ver en listado ↓</Text>
+                <Text style={styles.calloutActionText}>{t('clinicas_map.view_in_list')}</Text>
               </View>
             </Callout>
           </Marker>
         ))}
 
-        {/* ✅ Ruta CORREGIDA que empieza desde ubicación real */}
         {showDirections && routeCoordinates.length > 0 && (
           <Polyline
             coordinates={routeCoordinates}
@@ -600,46 +573,44 @@ export default function ClinicasMapScreen({ navigation }) {
           />
         )}
       </MapView>
-      
-      {/* ✅ Controles superiores */}
+
       <View style={[styles.headerControls, { top: insets.top + 10 }]}>
-        <TouchableOpacity 
-          onPress={() => navigation.goBack()} 
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
           style={styles.backButton}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color="#333" />
+          <Ionicons name="arrow-back" size={24} color={isDark ? '#f1f5f9' : '#333'} />
         </TouchableOpacity>
-        
+
         <View style={styles.rightControls}>
-          <TouchableOpacity 
-            onPress={toggleMapType} 
+          <TouchableOpacity
+            onPress={toggleMapType}
             style={styles.mapTypeButton}
             activeOpacity={0.7}
           >
-            <Ionicons 
-              name={mapType === 'standard' ? 'globe' : 'map'} 
-              size={20} 
-              color="#333" 
+            <Ionicons
+              name={mapType === 'standard' ? 'globe' : 'map'}
+              size={20}
+              color={isDark ? '#f1f5f9' : '#333'}
             />
             <Text style={styles.mapTypeText}>
-              {mapType === 'standard' ? 'Satélite' : 'Mapa'}
+              {mapType === 'standard' ? t('clinicas_map.satellite') : t('clinicas_map.map')}
             </Text>
           </TouchableOpacity>
-          
+
           <View style={styles.filtros}>
-            {renderFiltro('Cerca', FILTROS.CERCANOS)}
-            {renderFiltro('Normal', FILTROS.NORMALES)}
-            {renderFiltro('Lejos', FILTROS.LEJANOS)}
+            {renderFiltro(t('clinicas_map.near'), FILTROS.CERCANOS)}
+            {renderFiltro(t('clinicas_map.normal'), FILTROS.NORMALES)}
+            {renderFiltro(t('clinicas_map.far'), FILTROS.LEJANOS)}
           </View>
         </View>
       </View>
 
-      {/* ✅ Panel IMPECABLE */}
-      <Animated.View 
+      <Animated.View
         style={[
-          styles.bottomSheet, 
-          { 
+          styles.bottomSheet,
+          {
             height: panelHeight,
             paddingBottom: Math.max(insets.bottom, 10)
           }
@@ -647,40 +618,40 @@ export default function ClinicasMapScreen({ navigation }) {
         {...panResponder.panHandlers}
       >
         <View style={styles.dragHandle} />
-        
+
         <View style={styles.headerRow}>
           <Text style={styles.listHeader}>
-            {loading ? 'Buscando...' : 
-             clinicaSeleccionada ? 
-             clinicaSeleccionada.nombre : 
-             `${clinicas.length} clínicas encontradas`}
+            {loading ? t('clinicas_map.searching') :
+             clinicaSeleccionada ?
+             clinicaSeleccionada.nombre :
+             t('clinicas_map.clinics_found', { count: clinicas.length })}
           </Text>
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={styles.togglePanelButton}
             onPress={togglePanel}
             activeOpacity={0.7}
           >
-            <Ionicons 
-              name={panelState === 'collapsed' ? 'chevron-up' : 'chevron-down'} 
-              size={20} 
-              color="#42a8a1" 
+            <Ionicons
+              name={panelState === 'collapsed' ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color="#42a8a1"
             />
           </TouchableOpacity>
-          
+
           {networkError && (
-            <TouchableOpacity 
-              style={styles.refreshButton} 
+            <TouchableOpacity
+              style={styles.refreshButton}
               onPress={reintentar}
               activeOpacity={0.7}
             >
               <Ionicons name="refresh" size={20} color="#42a8a1" />
             </TouchableOpacity>
           )}
-          
+
           {showDirections && (
-            <TouchableOpacity 
-              style={styles.clearRouteButton} 
+            <TouchableOpacity
+              style={styles.clearRouteButton}
               onPress={clearRoute}
               activeOpacity={0.7}
             >
@@ -689,7 +660,6 @@ export default function ClinicasMapScreen({ navigation }) {
           )}
         </View>
 
-        {/* ✅ Información de clínica seleccionada */}
         {clinicaSeleccionada && panelState !== 'collapsed' && (
           <View style={styles.selectedClinicaContainer}>
             <View style={styles.selectedClinicaInfo}>
@@ -697,10 +667,10 @@ export default function ClinicasMapScreen({ navigation }) {
                 📍 {clinicaSeleccionada.nombre}
               </Text>
               <Text style={styles.selectedClinicaAddress}>
-                {clinicaSeleccionada.direccion || 'Sin dirección especificada'}
+                {clinicaSeleccionada.direccion || t('clinicas_map.no_address_specified')}
               </Text>
               {clinicaSeleccionada.telefono && (
-                <TouchableOpacity 
+                <TouchableOpacity
                   onPress={() => abrirTelefono(clinicaSeleccionada.telefono)}
                   style={styles.phoneContainer}
                   activeOpacity={0.7}
@@ -717,26 +687,27 @@ export default function ClinicasMapScreen({ navigation }) {
                 </View>
               )}
             </View>
-            
-            <Text style={styles.transportLabel}>¿Cómo quieres llegar?</Text>
+
+            <Text style={styles.transportLabel}>{t('clinicas_map.how_to_arrive')}</Text>
             <View style={styles.transportModes}>
-              {Object.entries(TRANSPORT_MODES).map(([mode, config]) => 
+              {Object.entries(TRANSPORT_MODES).map(([mode, config]) =>
                 renderTransportMode(mode, config)
               )}
             </View>
-            
+
             {loadingRoute && (
               <View style={styles.loadingRouteContainer}>
                 <ActivityIndicator size="small" color="#42a8a1" />
                 <Text style={styles.loadingRouteText}>
-                  Calculando ruta {TRANSPORT_MODES[selectedTransport]?.label.toLowerCase()}...
+                  {t('clinicas_map.calculating_route', {
+                    mode: t(TRANSPORT_MODES[selectedTransport]?.labelKey).toLowerCase(),
+                  })}
                 </Text>
               </View>
             )}
           </View>
         )}
-        
-        {/* ✅ Lista PERFECTA sin duplicaciones */}
+
         {panelState !== 'collapsed' && (
           <>
             {loading ? (
@@ -744,13 +715,13 @@ export default function ClinicasMapScreen({ navigation }) {
             ) : networkError && clinicas.length === 0 ? (
               <View style={styles.errorContainer}>
                 <Ionicons name="wifi-off" size={32} color="#9ca3af" />
-                <Text style={styles.errorText}>Error de conexión</Text>
-                <TouchableOpacity 
-                  style={styles.retryButton} 
+                <Text style={styles.errorText}>{t('clinicas_map.connection_error')}</Text>
+                <TouchableOpacity
+                  style={styles.retryButton}
                   onPress={reintentar}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.retryText}>Reintentar</Text>
+                  <Text style={styles.retryText}>{t('clinicas_map.retry')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -762,20 +733,19 @@ export default function ClinicasMapScreen({ navigation }) {
                 initialNumToRender={10}
                 maxToRenderPerBatch={5}
                 windowSize={5}
-                // ✅ REMOVIDO: getItemLayout para más velocidad
                 renderItem={({ item }) => (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={[
                       styles.card,
                       clinicaSeleccionada?.id === item.id && styles.cardSelected
-                    ]} 
+                    ]}
                     onPress={() => onMarkerPress(item)}
                     activeOpacity={0.7}
                   >
                     <View style={styles.iconContainer}>
-                      <Ionicons 
-                        name={clinicaSeleccionada?.id === item.id ? "location" : "storefront-outline"} 
-                        size={22} 
+                      <Ionicons
+                        name={clinicaSeleccionada?.id === item.id ? 'location' : 'storefront-outline'}
+                        size={22}
                         color="#42a8a1"
                       />
                     </View>
@@ -784,10 +754,10 @@ export default function ClinicasMapScreen({ navigation }) {
                         {item.nombre}
                       </Text>
                       <Text style={styles.dato} numberOfLines={1}>
-                        {item.direccion || 'Sin dirección'}
+                        {item.direccion || t('clinicas_map.no_address')}
                       </Text>
                       {item.telefono && (
-                        <TouchableOpacity 
+                        <TouchableOpacity
                           onPress={() => abrirTelefono(item.telefono)}
                           style={styles.telefonoContainer}
                           activeOpacity={0.7}

@@ -1,8 +1,5 @@
-// src/styles/EventosStyles.js
-
 import styled from 'styled-components/native';
 
-// --- PALETA DE COLORES (YA EXISTENTE) ---
 const colors = {
   primary: '#42a8a1',
   primaryDark: '#2d6e68',
@@ -23,19 +20,27 @@ const colors = {
   error: '#e53e3e',
   shadow: 'rgba(0, 0, 0, 0.08)',
   shadowDark: 'rgba(0, 0, 0, 0.12)',
+
+  darkBackground: '#0f172a',
+  darkSurface: '#1e293b',
+  darkSurfaceElevated: '#334155',
+  darkTextPrimary: '#f1f5f9',
+  darkTextSecondary: '#94a3b8',
+  darkTextTertiary: '#64748b',
+  darkBorder: '#334155',
+  darkLightGray: '#334155',
 };
-// Re-exportamos los colores por si se usan en el componente
+
 export { colors };
 
-// --- ESTILOS PARA EL HEADER ---
 export const Header = styled.View`
   padding: 20px;
   padding-top: 30px;
   flex-direction: row;
   align-items: center;
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-bottom-width: 1px;
-  border-bottom-color: ${colors.border};
+  border-bottom-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const BackButton = styled.TouchableOpacity`
@@ -45,10 +50,9 @@ export const BackButton = styled.TouchableOpacity`
 export const HeaderTitle = styled.Text`
   font-size: 22px;
   font-weight: bold;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
 `;
 
-// --- NUEVOS ESTILOS PARA RECORDATORIOS ---
 export const ReminderContainer = styled.View`
   margin-top: 20px;
   margin-bottom: 10px;
@@ -57,7 +61,7 @@ export const ReminderContainer = styled.View`
 export const ReminderLabel = styled.Text`
   font-size: 13px;
   font-weight: 500;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   margin-bottom: 12px;
   letter-spacing: -0.1px;
   text-transform: uppercase;
@@ -73,39 +77,41 @@ export const ReminderOption = styled.TouchableOpacity`
   padding: 8px 12px;
   border-radius: 16px;
   border-width: 1px;
-  border-color: ${props => props.selected ? colors.primary : colors.border};
-  background-color: ${props => props.selected ? colors.primary : colors.surfaceElevated};
+  border-color: ${({ selected, $isDark }) =>
+    selected ? colors.primary : $isDark ? colors.darkBorder : colors.border};
+  background-color: ${({ selected, $isDark }) =>
+    selected ? colors.primary : $isDark ? colors.darkSurface : colors.surfaceElevated};
   margin-bottom: 6px;
 `;
 
 export const ReminderOptionText = styled.Text`
   font-size: 11px;
-  font-weight: ${props => props.selected ? '600' : '400'};
-  color: ${props => props.selected ? colors.surface : colors.textSecondary};
+  font-weight: ${({ selected }) => (selected ? '600' : '400')};
+  color: ${({ selected, $isDark }) =>
+    selected ? colors.surface : $isDark ? colors.darkTextSecondary : colors.textSecondary};
   text-align: center;
 `;
 
-// --- RESTO DE LOS ESTILOS (SIN CAMBIOS) ---
 export const Container = styled.View`
   flex: 1;
-  background-color: ${colors.background};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkBackground : colors.background)};
   padding-top: 10px;
 `;
 
-export const calendarTheme = {
-  backgroundColor: colors.surface,
-  calendarBackground: colors.surface,
-  textSectionTitleColor: colors.textSecondary,
+export const getCalendarTheme = (isDark) => ({
+  backgroundColor: isDark ? colors.darkSurface : colors.surface,
+  calendarBackground: isDark ? colors.darkSurface : colors.surface,
+  textSectionTitleColor: isDark ? colors.darkTextSecondary : colors.textSecondary,
   selectedDayBackgroundColor: colors.primary,
   selectedDayTextColor: colors.surface,
-  todayTextColor: colors.primaryDark,
-  dayTextColor: colors.textPrimary,
-  textDisabledColor: colors.textTertiary,
+  todayTextColor: colors.primary,
+  dayTextColor: isDark ? colors.darkTextPrimary : colors.textPrimary,
+  textDisabledColor: isDark ? colors.darkTextTertiary : colors.textTertiary,
   dotColor: colors.secondary,
   selectedDotColor: colors.surface,
   arrowColor: colors.primary,
-  disabledArrowColor: colors.textTertiary,
-  monthTextColor: colors.textPrimary,
+  disabledArrowColor: isDark ? colors.darkTextTertiary : colors.textTertiary,
+  monthTextColor: isDark ? colors.darkTextPrimary : colors.textPrimary,
   indicatorColor: colors.primary,
   textDayFontWeight: '400',
   textMonthFontWeight: '600',
@@ -113,7 +119,7 @@ export const calendarTheme = {
   textDayFontSize: 13,
   textMonthFontSize: 16,
   textDayHeaderFontSize: 11,
-};
+});
 
 export const ModalOverlay = styled.View`
   flex: 1;
@@ -124,7 +130,7 @@ export const ModalOverlay = styled.View`
 `;
 
 export const ModalContent = styled.View`
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   border-radius: 28px;
   padding: 24px;
   width: 100%;
@@ -135,7 +141,7 @@ export const ModalContent = styled.View`
   shadow-offset: 0px 8px;
   shadow-opacity: 0.3;
   shadow-radius: 20px;
-  border: 1px solid ${colors.border};
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const ModalScrollContainer = styled.ScrollView.attrs({
@@ -150,30 +156,30 @@ export const ModalTitle = styled.Text`
   font-weight: 600;
   text-align: center;
   margin-bottom: 24px;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   letter-spacing: -0.3px;
 `;
 
 export const Label = styled.Text`
   font-size: 13px;
   font-weight: 500;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   margin-top: 16px;
   margin-bottom: 6px;
   letter-spacing: -0.1px;
   text-transform: uppercase;
 `;
 
-export const Input = styled.TextInput.attrs({
-  placeholderTextColor: colors.textTertiary,
-})`
+export const Input = styled.TextInput.attrs(({ $isDark }) => ({
+  placeholderTextColor: $isDark ? colors.darkTextTertiary : colors.textTertiary,
+}))`
   border-width: 1.5px;
-  border-color: ${colors.border};
+  border-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   border-radius: 20px;
   padding: 14px 18px;
   font-size: 14px;
-  background-color: ${colors.surfaceElevated};
-  color: ${colors.textPrimary};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surfaceElevated)};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   font-weight: 400;
   elevation: 1;
   shadow-color: ${colors.shadow};
@@ -191,9 +197,9 @@ export const NotasInput = styled(Input)`
 
 export const PickerContainer = styled.View`
   border-width: 1.5px;
-  border-color: ${colors.border};
+  border-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   border-radius: 20px;
-  background-color: ${colors.surfaceElevated};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surfaceElevated)};
   overflow: hidden;
   elevation: 1;
   shadow-color: ${colors.shadow};
@@ -204,10 +210,10 @@ export const PickerContainer = styled.View`
 
 export const HoraSelector = styled.TouchableOpacity`
   border-width: 1.5px;
-  border-color: ${colors.border};
+  border-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   border-radius: 20px;
   padding: 14px 18px;
-  background-color: ${colors.surfaceElevated};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surfaceElevated)};
   flex-direction: row;
   align-items: center;
   elevation: 1;
@@ -219,7 +225,7 @@ export const HoraSelector = styled.TouchableOpacity`
 
 export const HoraText = styled.Text`
   font-size: 14px;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   margin-left: 10px;
   font-weight: 500;
 `;
@@ -230,7 +236,7 @@ export const BtnContainer = styled.View`
   margin-top: 24px;
   padding-top: 20px;
   border-top-width: 1px;
-  border-top-color: ${colors.border};
+  border-top-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
   gap: 12px;
 `;
 
@@ -244,13 +250,13 @@ const BaseButton = styled.TouchableOpacity`
 `;
 
 export const CancelarBtn = styled(BaseButton)`
-  background-color: ${colors.lightGray};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkLightGray : colors.lightGray)};
   border-width: 1px;
-  border-color: ${colors.border};
+  border-color: ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const CancelarText = styled.Text`
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   font-weight: 500;
   font-size: 13px;
   letter-spacing: -0.1px;
@@ -277,7 +283,7 @@ export const AppointmentsHeader = styled.View`
   justify-content: space-between;
   align-items: center;
   padding: 16px 18px;
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   margin: 8px 12px;
   border-radius: 24px;
   elevation: 3;
@@ -285,13 +291,13 @@ export const AppointmentsHeader = styled.View`
   shadow-offset: 0px 3px;
   shadow-opacity: 0.15;
   shadow-radius: 8px;
-  border: 1px solid ${colors.border};
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const AppointmentsTitle = styled.Text`
   font-size: 16px;
   font-weight: 600;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   letter-spacing: -0.3px;
   flex: 1;
 `;
@@ -320,18 +326,18 @@ export const EventosContainer = styled.FlatList`
 `;
 
 export const EventoItem = styled.View`
-  background-color: ${colors.surface};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkSurface : colors.surface)};
   padding: 18px;
   margin: 6px 12px;
   border-radius: 24px;
   border-left-width: 4px;
-  border-left-color: ${props => props.borderColor || colors.secondary};
+  border-left-color: ${({ borderColor }) => borderColor || colors.secondary};
   elevation: 2;
   shadow-color: ${colors.shadow};
   shadow-offset: 0px 2px;
   shadow-opacity: 0.1;
   shadow-radius: 8px;
-  border: 1px solid ${colors.border};
+  border: 1px solid ${({ $isDark }) => ($isDark ? colors.darkBorder : colors.border)};
 `;
 
 export const EventoHeader = styled.View`
@@ -344,7 +350,7 @@ export const EventoHeader = styled.View`
 export const EventoTitle = styled.Text`
   font-size: 15px;
   font-weight: 600;
-  color: ${colors.textPrimary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextPrimary : colors.textPrimary)};
   flex: 1;
   margin-right: 12px;
   letter-spacing: -0.2px;
@@ -354,7 +360,7 @@ export const EventoTitle = styled.Text`
 export const EliminarBtn = styled.TouchableOpacity`
   padding: 6px;
   border-radius: 16px;
-  background-color: ${colors.lightGray};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkLightGray : colors.lightGray)};
   elevation: 1;
   shadow-color: ${colors.shadow};
   shadow-offset: 0px 1px;
@@ -368,7 +374,7 @@ export const EliminarText = styled.Text`
 
 export const EventoMascota = styled.Text`
   font-size: 12px;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   font-weight: 500;
   margin-bottom: 8px;
   letter-spacing: -0.1px;
@@ -376,11 +382,11 @@ export const EventoMascota = styled.Text`
 
 export const EventoNotas = styled.Text`
   font-size: 11px;
-  color: ${colors.textSecondary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextSecondary : colors.textSecondary)};
   margin-top: 12px;
   font-style: italic;
   line-height: 16px;
-  background-color: ${colors.background};
+  background-color: ${({ $isDark }) => ($isDark ? colors.darkBackground : colors.background)};
   padding: 8px 12px;
   border-radius: 16px;
   border-left-width: 2px;
@@ -388,12 +394,12 @@ export const EventoNotas = styled.Text`
 `;
 
 export const TipoBadge = styled.View`
-  background-color: ${props => props.bgColor || colors.secondary};
+  background-color: ${({ bgColor }) => bgColor || colors.secondary};
   padding: 4px 12px;
   border-radius: 16px;
   align-self: flex-start;
   elevation: 1;
-  shadow-color: ${props => props.bgColor || colors.secondary};
+  shadow-color: ${({ bgColor }) => bgColor || colors.secondary};
   shadow-offset: 0px 1px;
   shadow-opacity: 0.3;
   shadow-radius: 3px;
@@ -417,7 +423,7 @@ export const EmptyContainer = styled.View`
 
 export const EmptyText = styled.Text`
   font-size: 13px;
-  color: ${colors.textTertiary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextTertiary : colors.textTertiary)};
   text-align: center;
   margin-top: 12px;
   line-height: 20px;
@@ -427,6 +433,6 @@ export const EmptyText = styled.Text`
 
 export const EmptyIcon = styled.Text`
   font-size: 48px;
-  color: ${colors.textTertiary};
+  color: ${({ $isDark }) => ($isDark ? colors.darkTextTertiary : colors.textTertiary)};
   opacity: 0.5;
 `;

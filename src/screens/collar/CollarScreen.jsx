@@ -10,8 +10,11 @@ import {
 } from 'react-native';
 import { ref, onValue } from 'firebase/database';
 import { useNavigation } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { db } from '../../config/firebaseConfig';
 import HistorialService from '../../services/historialCollar';
+import { useSettings } from '../../context/SettingsContext';
+import { evaluateCollarAndNotify } from '../../services/collarNotificationService';
 import {
   Container,
   MetricCard, MetricTitle, MetricValue, MetricUnit, MetricsGrid,
@@ -23,6 +26,21 @@ import {
 
 const CollarScreen = () => {
   const navigation = useNavigation();
+  const { t, i18n } = useTranslation();
+  const { settings } = useSettings();
+
+  const isDark = settings?.theme === 'dark';
+
+  const palette = {
+    background: isDark ? '#0f172a' : '#eef2f5',
+    cardBackground: isDark ? '#1e293b' : '#e8f5e8',
+    cardBorder: isDark ? '#334155' : '#28a745',
+    textPrimary: isDark ? '#f1f5f9' : '#155724',
+    textSecondary: isDark ? '#94a3b8' : '#4b5563',
+    textMuted: isDark ? '#94a3b8' : '#6c757d',
+    error: isDark ? '#f87171' : '#b71c1c',
+    primary: '#42a8a1',
+  };
 
   const [datosCollar, setDatosCollar] = useState({
     temperatura: {
@@ -33,14 +51,14 @@ const CollarScreen = () => {
       descripcion: 'Obteniendo datos...',
       confortTermico: '',
       color: '#666',
-      emoji: '' // NO se mostrará en textos
+      emoji: ''
     },
     comportamiento: {
       nivelSonido: 0,
       estado: 'Analizando...',
       descripcion: 'Procesando actividad...',
       color: '#666',
-      emoji: '', // NO se mostrará en textos
+      emoji: '',
       consejo: ''
     },
     ubicacion: {
@@ -64,153 +82,138 @@ const CollarScreen = () => {
   const [error, setError] = useState(null);
   const [guardadoAutomaticoActivo, setGuardadoAutomaticoActivo] = useState(false);
 
-  // -------------------------
-  // Helpers
-  // -------------------------
   const redondear = (n, dec = 1) => {
     const num = Number(n);
     if (!Number.isFinite(num)) return 0;
     return Number(num.toFixed(dec));
   };
 
-  // Mensajes cortos para ambiente (solo guía)
   const consejoAmbiente = (tempA) => {
-    const t = Number(tempA);
-    if (!Number.isFinite(t)) return 'Agua disponible y ambiente cómodo.';
-    if (t >= 30) return 'Calor: sombra y agua.';
-    if (t >= 24) return 'Templado: hidrata.';
-    if (t >= 18) return 'Fresco: normal.';
-    return 'Frío: abrigo si tiembla.';
+    const tA = Number(tempA);
+    if (!Number.isFinite(tA)) return t('collar.environment.advice.default');
+    if (tA >= 30) return t('collar.environment.advice.hot');
+    if (tA >= 24) return t('collar.environment.advice.warm');
+    if (tA >= 18) return t('collar.environment.advice.cool');
+    return t('collar.environment.advice.cold');
   };
 
-  // -------------------------
-  // Interpretar "actividad" por sonido (indicador aproximado)
-  // -------------------------
   const interpretarComportamiento = (nivelSonido) => {
     const nivel = Number(nivelSonido) || 0;
 
     if (nivel <= 15) {
       return {
-        estado: 'En reposo',
-        descripcion: 'Poca actividad detectada.',
+        estado: t('collar.behavior.states.resting'),
+        descripcion: t('collar.behavior.descriptions.resting'),
         color: '#4caf50',
         emoji: '',
-        consejo: 'Normal si está descansando.'
+        consejo: t('collar.behavior.tips.resting')
       };
     }
     if (nivel <= 35) {
       return {
-        estado: 'Tranquilo',
-        descripcion: 'Actividad baja y normal.',
+        estado: t('collar.behavior.states.calm'),
+        descripcion: t('collar.behavior.descriptions.calm'),
         color: '#2196f3',
         emoji: '',
-        consejo: 'Sin acciones por ahora.'
+        consejo: t('collar.behavior.tips.calm')
       };
     }
     if (nivel <= 55) {
       return {
-        estado: 'Activo',
-        descripcion: 'Actividad moderada.',
+        estado: t('collar.behavior.states.active'),
+        descripcion: t('collar.behavior.descriptions.active'),
         color: '#00bcd4',
         emoji: '',
-        consejo: 'Bien. Agua si hace calor.'
+        consejo: t('collar.behavior.tips.active')
       };
     }
     if (nivel <= 75) {
       return {
-        estado: 'Muy activo',
-        descripcion: 'Actividad alta.',
+        estado: t('collar.behavior.states.very_active'),
+        descripcion: t('collar.behavior.descriptions.very_active'),
         color: '#ff9800',
         emoji: '',
-        consejo: 'Si no es juego, revisa estímulos.'
+        consejo: t('collar.behavior.tips.very_active')
       };
     }
     if (nivel <= 90) {
       return {
-        estado: 'Inquieto',
-        descripcion: 'Actividad muy alta.',
+        estado: t('collar.behavior.states.restless'),
+        descripcion: t('collar.behavior.descriptions.restless'),
         color: '#ff5722',
         emoji: '',
-        consejo: 'Reduce ruido y observa 5–10 min.'
+        consejo: t('collar.behavior.tips.restless')
       };
     }
     return {
-      estado: 'Muy alterado',
-      descripcion: 'Actividad extremadamente alta.',
+      estado: t('collar.behavior.states.very_upset'),
+      descripcion: t('collar.behavior.descriptions.very_upset'),
       color: '#b71c1c',
       emoji: '',
-      consejo: 'Si persiste o hay síntomas, consulta.'
+      consejo: t('collar.behavior.tips.very_upset')
     };
   };
 
-  // -------------------------
-  // Interpretar estado térmico (corto, real, sin alarmar)
-  // -------------------------
   const interpretarEstadoTermico = (tempMascota_raw, tempAmbiente_raw) => {
     const tempM = Number(tempMascota_raw) || 0;
     const tempA = Number(tempAmbiente_raw) || 0;
     const diferencia = Number((tempM - tempA).toFixed(2));
 
-    let estado = 'Evaluando...';
+    let estado = t('collar.thermal.states.evaluating');
     let color = '#4caf50';
-    let descripcion = 'Leyendo temperatura...';
+    let descripcion = t('collar.thermal.descriptions.reading');
     let urgencia = 'ninguna';
     let emoji = '';
 
-    // Referencia típica: ~37.5–39.2°C (rectal). Collar = orientativo.
     if (tempM > 0 && tempM < 36.0) {
-      estado = 'Baja';
+      estado = t('collar.thermal.states.low');
       color = '#1565c0';
       urgencia = 'media';
-      descripcion = 'Lectura baja. Abriga y repite medición.';
+      descripcion = t('collar.thermal.descriptions.low');
     } else if (tempM < 37.5) {
-      estado = 'Algo baja';
+      estado = t('collar.thermal.states.a_bit_low');
       color = '#2196f3';
       urgencia = 'baja';
-      descripcion = 'Un poco baja. Repite en 10–15 min.';
+      descripcion = t('collar.thermal.descriptions.a_bit_low');
     } else if (tempM <= 39.4) {
-      estado = 'Normal';
+      estado = t('collar.thermal.states.normal');
       color = '#4caf50';
       urgencia = 'ninguna';
-      descripcion = 'En rango normal. Sigue monitoreo.';
+      descripcion = t('collar.thermal.descriptions.normal');
     } else if (tempM <= 39.9) {
-      estado = 'Algo alta';
+      estado = t('collar.thermal.states.a_bit_high');
       color = '#ff9800';
       urgencia = 'baja';
-      descripcion = 'Un poco alta. Descanso + agua; repite.';
+      descripcion = t('collar.thermal.descriptions.a_bit_high');
     } else if (tempM <= 40.5) {
-      estado = 'Alta';
+      estado = t('collar.thermal.states.high');
       color = '#ff5722';
       urgencia = 'media';
-      descripcion = 'Alta. Lugar fresco y confirma lectura.';
+      descripcion = t('collar.thermal.descriptions.high');
     } else {
-      estado = 'Muy alta';
+      estado = t('collar.thermal.states.very_high');
       color = '#b71c1c';
       urgencia = 'alta';
-      descripcion = 'Muy alta. Enfría el ambiente y consulta.';
+      descripcion = t('collar.thermal.descriptions.very_high');
     }
 
-    // Confort térmico (corto)
     const absDif = Math.abs(diferencia);
     let confortTermico = '';
-    if (absDif < 0.5) confortTermico = 'Ambiente similar al cuerpo.';
-    else if (absDif <= 1.5) confortTermico = 'Diferencia leve.';
-    else if (absDif <= 3.0) confortTermico = 'Diferencia notable.';
-    else confortTermico = 'Diferencia grande: revisa comodidad.';
+    if (absDif < 0.5) confortTermico = t('collar.thermal.comfort.very_similar');
+    else if (absDif <= 1.5) confortTermico = t('collar.thermal.comfort.slight_difference');
+    else if (absDif <= 3.0) confortTermico = t('collar.thermal.comfort.noticeable_difference');
+    else confortTermico = t('collar.thermal.comfort.big_difference');
 
     return { estado, descripcion, color, urgencia, diferencia, confortTermico, tempM, tempA, emoji };
   };
 
-  // -------------------------
-  // Bienestar general (simple y cortito)
-  // -------------------------
   const evaluarBienestarGeneral = (termico, comportamiento) => {
     const nivel = Number(comportamiento.nivelSonido) || 0;
 
     if (termico.urgencia === 'alta' || nivel > 90) {
       return {
-        general: 'Atención',
-        recomendacion: 'Confirma lectura y observa síntomas. Si sigue, consulta.',
+        general: t('collar.wellness.states.attention'),
+        recomendacion: t('collar.wellness.recommendations.attention'),
         color: '#b71c1c',
         puntuacion: 30
       };
@@ -218,8 +221,8 @@ const CollarScreen = () => {
 
     if (termico.urgencia === 'media' || nivel > 75) {
       return {
-        general: 'Monitoreo',
-        recomendacion: 'Descanso, agua y menos estímulos. Repite en 10–15 min.',
+        general: t('collar.wellness.states.monitoring'),
+        recomendacion: t('collar.wellness.recommendations.monitoring'),
         color: '#ff5722',
         puntuacion: 55
       };
@@ -227,24 +230,21 @@ const CollarScreen = () => {
 
     if (termico.urgencia === 'baja' || nivel > 55) {
       return {
-        general: 'Leve variación',
-        recomendacion: 'Mantén hidratación y revisa historial si se repite.',
+        general: t('collar.wellness.states.slight_variation'),
+        recomendacion: t('collar.wellness.recommendations.slight_variation'),
         color: '#ff9800',
         puntuacion: 70
       };
     }
 
     return {
-      general: 'Estable',
-      recomendacion: 'Todo estable. Continúa con monitoreo normal.',
+      general: t('collar.wellness.states.stable'),
+      recomendacion: t('collar.wellness.recommendations.stable'),
       color: '#4caf50',
       puntuacion: 90
     };
   };
 
-  // -------------------------
-  // Procesar datos de Firebase
-  // -------------------------
   const procesarDatos = (data) => {
     if (!data) return;
 
@@ -257,13 +257,21 @@ const CollarScreen = () => {
     const comportamiento = interpretarComportamiento(nivelSonido);
     const bienestar = evaluarBienestarGeneral(termico, comportamiento);
 
+    evaluateCollarAndNotify({
+      temperaturaMascota: Number(tempMascota) || 0,
+      temperaturaAmbiente: Number(tempAmbiente) || 0,
+      nivelSonido: Number(nivelSonido) || 0,
+    });
+
     const ubicacion = {
       latitud: Number(posicion.latitud) || 0,
       longitud: Number(posicion.longitud) || 0,
       coordenadas: (posicion.latitud && posicion.longitud)
         ? `${posicion.latitud}, ${posicion.longitud}`
-        : 'GPS no disponible',
-      estado: (posicion.latitud && posicion.longitud) ? 'GPS activo' : 'Sin señal'
+        : t('collar.location.gps_not_available'),
+      estado: (posicion.latitud && posicion.longitud)
+        ? t('collar.location.gps_active')
+        : t('collar.location.no_signal')
     };
 
     setDatosCollar({
@@ -288,7 +296,10 @@ const CollarScreen = () => {
       ubicacion,
       bienestar,
       conectado: true,
-      ultima_actualizacion: new Date().toLocaleString('es-BO', { hour12: false })
+      ultima_actualizacion: new Date().toLocaleString(
+        i18n.language === 'en' ? 'en-US' : 'es-BO',
+        { hour12: false }
+      )
     });
 
     setCargando(false);
@@ -303,7 +314,7 @@ const CollarScreen = () => {
         procesarDatos(data);
       },
       (errorFirebase) => {
-        setError('Error de conexión con Firebase');
+        setError(t('collar.alerts.firebase_error'));
         console.error(errorFirebase);
         setCargando(false);
       }
@@ -329,180 +340,250 @@ const CollarScreen = () => {
   }, []);
 
   const handleShowGraphs = () => navigation.navigate('CollarGraphs');
-  const handleShowLocation = () => navigation.navigate('CollarLocation', { ubicacion: datosCollar.ubicacion });
+  const handleShowLocation = () =>
+    navigation.navigate('CollarLocation', { ubicacion: datosCollar.ubicacion });
   const handleShowHistorial = () => navigation.navigate('CollarHistorial');
 
   if (cargando) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#eef2f5' }}>
-        <ActivityIndicator size="large" color="#42a8a1" />
-        <Text style={{ marginTop: 15, fontSize: 16, color: '#4b5563', fontWeight: '500' }}>
-          Conectando con el collar...
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: palette.background
+        }}
+      >
+        <ActivityIndicator size="large" color={palette.primary} />
+        <Text
+          style={{
+            marginTop: 15,
+            fontSize: 16,
+            color: palette.textSecondary,
+            fontWeight: '500'
+          }}
+        >
+          {t('collar.loading.connecting')}
         </Text>
       </View>
     );
   }
 
-  // Valores seguros para UI
   const tm = redondear(datosCollar.temperatura.mascota, 1);
   const ta = redondear(datosCollar.temperatura.ambiente, 1);
   const dif = redondear(datosCollar.temperatura.diferencia, 1);
   const ns = Number(datosCollar.comportamiento.nivelSonido) || 0;
-
-  // Tip rápido
   const tipAmbiente = consejoAmbiente(ta);
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#eef2f5' }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#42a8a1']} />}
+      style={{ flex: 1, backgroundColor: palette.background }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={[palette.primary]}
+          tintColor={palette.primary}
+        />
+      }
       showsVerticalScrollIndicator={false}
     >
-      <Container>
-        {/* Bienestar */}
-        <WellnessCard statusColor={datosCollar.bienestar.color}>
+      <Container isDark={isDark}>
+        <WellnessCard isDark={isDark} statusColor={datosCollar.bienestar.color}>
           <WellnessIndicator color={datosCollar.bienestar.color}>
             <WellnessScore>{datosCollar.bienestar.puntuacion}</WellnessScore>
-            <WellnessText>Bienestar</WellnessText>
+            <WellnessText>{t('collar.labels.wellness')}</WellnessText>
           </WellnessIndicator>
           <View style={{ flex: 1, marginLeft: 20 }}>
-            <StatusTitle>{datosCollar.bienestar.general}</StatusTitle>
-            <StatusDescription>{datosCollar.bienestar.recomendacion}</StatusDescription>
+            <StatusTitle isDark={isDark}>{datosCollar.bienestar.general}</StatusTitle>
+            <StatusDescription isDark={isDark}>
+              {datosCollar.bienestar.recomendacion}
+            </StatusDescription>
           </View>
         </WellnessCard>
 
-        {/* Temperatura y Actividad */}
         <MetricsGrid>
-          <MetricCard>
-            <MetricTitle>Temperatura corporal</MetricTitle>
+          <MetricCard isDark={isDark}>
+            <MetricTitle isDark={isDark}>{t('collar.metrics.body_temperature')}</MetricTitle>
             <MetricValue color={datosCollar.temperatura.color}>
-              {tm.toFixed(1)}<MetricUnit> °C</MetricUnit>
+              {tm.toFixed(1)}
+              <MetricUnit isDark={isDark}> °C</MetricUnit>
             </MetricValue>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4, fontWeight: '500' }}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: palette.textMuted,
+                marginTop: 4,
+                fontWeight: '500'
+              }}
+            >
               {datosCollar.temperatura.estado}
             </Text>
           </MetricCard>
 
-          <MetricCard>
-            <MetricTitle>Actividad (estimada)</MetricTitle>
+          <MetricCard isDark={isDark}>
+            <MetricTitle isDark={isDark}>{t('collar.metrics.activity_estimated')}</MetricTitle>
             <MetricValue color={datosCollar.comportamiento.color}>
-              {ns}<MetricUnit> %</MetricUnit>
+              {ns}
+              <MetricUnit isDark={isDark}> %</MetricUnit>
             </MetricValue>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4, fontWeight: '500' }}>
+            <Text
+              style={{
+                fontSize: 11,
+                color: palette.textMuted,
+                marginTop: 4,
+                fontWeight: '500'
+              }}
+            >
               {datosCollar.comportamiento.estado}
             </Text>
           </MetricCard>
         </MetricsGrid>
 
-        {/* Ambiente y diferencia */}
         <MetricsGrid>
-          <MetricCard>
-            <MetricTitle>Temperatura del ambiente</MetricTitle>
-            <MetricValue color="#6c757d">
-              {ta.toFixed(1)}<MetricUnit> °C</MetricUnit>
+          <MetricCard isDark={isDark}>
+            <MetricTitle isDark={isDark}>{t('collar.metrics.environment_temperature')}</MetricTitle>
+            <MetricValue color={palette.textMuted}>
+              {ta.toFixed(1)}
+              <MetricUnit isDark={isDark}> °C</MetricUnit>
             </MetricValue>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4 }}>{tipAmbiente}</Text>
+            <Text style={{ fontSize: 11, color: palette.textMuted, marginTop: 4 }}>
+              {tipAmbiente}
+            </Text>
           </MetricCard>
 
-          <MetricCard>
-            <MetricTitle>Diferencia corporal vs ambiente</MetricTitle>
+          <MetricCard isDark={isDark}>
+            <MetricTitle isDark={isDark}>
+              {t('collar.metrics.body_vs_environment_difference')}
+            </MetricTitle>
             <MetricValue color="#ff9800">
-              {dif >= 0 ? `+${dif.toFixed(1)}` : dif.toFixed(1)}<MetricUnit> °C</MetricUnit>
+              {dif >= 0 ? `+${dif.toFixed(1)}` : dif.toFixed(1)}
+              <MetricUnit isDark={isDark}> °C</MetricUnit>
             </MetricValue>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4 }}>
+            <Text style={{ fontSize: 11, color: palette.textMuted, marginTop: 4 }}>
               {datosCollar.temperatura.confortTermico}
             </Text>
           </MetricCard>
         </MetricsGrid>
 
-        {/* Estado térmico */}
-        <StatusCard statusColor={datosCollar.temperatura.color}>
+        <StatusCard isDark={isDark} statusColor={datosCollar.temperatura.color}>
           <StatusIcon />
           <View style={{ flex: 1 }}>
-            <StatusTitle>Interpretación de temperatura</StatusTitle>
-            <StatusDescription>{datosCollar.temperatura.descripcion}</StatusDescription>
-            <StatusDescription style={{ fontSize: 11, color: '#6c757d' }}>
-              Consejo: si algo no cuadra, repite y mira el historial.
+            <StatusTitle isDark={isDark}>
+              {t('collar.sections.temperature_interpretation')}
+            </StatusTitle>
+            <StatusDescription isDark={isDark}>
+              {datosCollar.temperatura.descripcion}
+            </StatusDescription>
+            <StatusDescription
+              isDark={isDark}
+              style={{ fontSize: 11, color: palette.textMuted }}
+            >
+              {t('collar.sections.temperature_tip')}
             </StatusDescription>
           </View>
         </StatusCard>
 
-        {/* Estado de actividad */}
-        <StatusCard statusColor={datosCollar.comportamiento.color}>
+        <StatusCard isDark={isDark} statusColor={datosCollar.comportamiento.color}>
           <StatusIcon />
           <View style={{ flex: 1 }}>
-            <StatusTitle>Interpretación de actividad</StatusTitle>
-            <StatusDescription>{datosCollar.comportamiento.descripcion}</StatusDescription>
-            <StatusDescription style={{ fontSize: 11, color: '#6c757d' }}>
+            <StatusTitle isDark={isDark}>
+              {t('collar.sections.activity_interpretation')}
+            </StatusTitle>
+            <StatusDescription isDark={isDark}>
+              {datosCollar.comportamiento.descripcion}
+            </StatusDescription>
+            <StatusDescription
+              isDark={isDark}
+              style={{ fontSize: 11, color: palette.textMuted }}
+            >
               {datosCollar.comportamiento.consejo}
             </StatusDescription>
           </View>
         </StatusCard>
 
-        {/* Botones (con emojis permitidos) */}
         <ActionButtonsContainer>
-          <ActionButton onPress={handleShowGraphs}>
+          <ActionButton isDark={isDark} onPress={handleShowGraphs}>
             <StatusIcon style={{ fontSize: 15 }}>📊</StatusIcon>
-            <ActionButtonText>Gráficos</ActionButtonText>
+            <ActionButtonText>{t('collar.actions.charts')}</ActionButtonText>
           </ActionButton>
 
-          <ActionButton onPress={handleShowLocation}>
+          <ActionButton isDark={isDark} onPress={handleShowLocation}>
             <StatusIcon style={{ fontSize: 15 }}>📍</StatusIcon>
-            <ActionButtonText>Ubicación GPS</ActionButtonText>
+            <ActionButtonText>{t('collar.actions.gps_location')}</ActionButtonText>
           </ActionButton>
         </ActionButtonsContainer>
 
         <ActionButtonsContainer>
-          <ActionButton onPress={handleShowHistorial}>
+          <ActionButton isDark={isDark} onPress={handleShowHistorial}>
             <StatusIcon style={{ fontSize: 15 }}>📈</StatusIcon>
-            <ActionButtonText>Historial</ActionButtonText>
+            <ActionButtonText>{t('collar.actions.history')}</ActionButtonText>
           </ActionButton>
 
           <ActionButton
+            isDark={isDark}
             onPress={() => {
               Alert.alert(
-                'Información del sistema',
-                `Guardado automático: ${guardadoAutomaticoActivo ? 'Activo' : 'Inactivo'}\n\n` +
-                  `Guardado por fecha en Firebase.\n` +
-                  `Lectura en tiempo real.\n` +
-                  `Última actualización: ${datosCollar.ultima_actualizacion}\n\n` +
-                  `Se guarda: temperatura, actividad y GPS.\n\n` +
-                  `Nota: el collar es orientativo. Para diagnóstico, veterinario.`,
-                [{ text: 'Entendido', style: 'default' }]
+                t('collar.system_info.title'),
+                `${t('collar.system_info.auto_save')}: ${
+                  guardadoAutomaticoActivo
+                    ? t('collar.system_info.active')
+                    : t('collar.system_info.inactive')
+                }\n\n` +
+                  `${t('collar.system_info.saved_by_date')}\n` +
+                  `${t('collar.system_info.real_time_reading')}\n` +
+                  `${t('collar.system_info.last_update')}: ${datosCollar.ultima_actualizacion}\n\n` +
+                  `${t('collar.system_info.saved_data')}\n\n` +
+                  `${t('collar.system_info.note')}`,
+                [{ text: t('collar.system_info.understood'), style: 'default' }]
               );
             }}
           >
             <StatusIcon style={{ fontSize: 15 }}>ℹ️</StatusIcon>
-            <ActionButtonText>Info Sistema</ActionButtonText>
+            <ActionButtonText>{t('collar.actions.system_info')}</ActionButtonText>
           </ActionButton>
         </ActionButtonsContainer>
 
-        <LastUpdate>Última actualización: {datosCollar.ultima_actualizacion}</LastUpdate>
+        <LastUpdate isDark={isDark}>
+          {t('collar.labels.last_update')}: {datosCollar.ultima_actualizacion}
+        </LastUpdate>
 
-        {/* Bloque informativo claro */}
         <View
           style={{
-            backgroundColor: '#e8f5e8',
+            backgroundColor: palette.cardBackground,
             padding: 15,
             borderRadius: 10,
             marginTop: 15,
             borderLeftWidth: 4,
-            borderLeftColor: '#28a745'
+            borderLeftColor: palette.cardBorder
           }}
         >
-          <Text style={{ fontSize: 15, color: '#155724', fontWeight: '700', marginBottom: 8 }}>
-            Respaldo automático de lecturas
+          <Text
+            style={{
+              fontSize: 15,
+              color: palette.textPrimary,
+              fontWeight: '700',
+              marginBottom: 8
+            }}
+          >
+            {t('collar.backup.title')}
           </Text>
-          <Text style={{ fontSize: 12, color: '#155724', lineHeight: 18 }}>
-            Se guarda cada lectura por fecha (YYYY-MM-DD).{'\n'}
-            Incluye temperatura, actividad y GPS.{'\n'}
-            Recomendación: mira el historial si un valor se repite.
+          <Text
+            style={{
+              fontSize: 12,
+              color: palette.textPrimary,
+              lineHeight: 18
+            }}
+          >
+            {t('collar.backup.line1')}{'\n'}
+            {t('collar.backup.line2')}{'\n'}
+            {t('collar.backup.line3')}
           </Text>
         </View>
 
         {!!error && (
           <View style={{ marginTop: 12 }}>
-            <Text style={{ fontSize: 12, color: '#b71c1c' }}>
+            <Text style={{ fontSize: 12, color: palette.error }}>
               {error}
             </Text>
           </View>

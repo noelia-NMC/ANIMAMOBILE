@@ -6,22 +6,37 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, ActivityIndicator, RefreshControl, ScrollView, Alert, Linking } from 'react-native';
 import { ref, onValue } from 'firebase/database';
 import MapView, { Marker, Circle } from 'react-native-maps';
+import { useTranslation } from 'react-i18next';
 import { db } from '../../config/firebaseConfig';
+import { useSettings } from '../../context/SettingsContext';
 
 import {
   Container, MapContainer, StatusCard, StatusTitle, StatusDescription, StatusIcon,
   MetricCard, MetricTitle, MetricValue, MetricUnit, MetricsGrid,
   ActionButton, ActionButtonText, ActionButtonsContainer,
-  SectionTitle, InfoSection, CoordinateCard, CoordinateValue, CoordinateLabel
+  SectionTitle, InfoSection
 } from '../../styles/CollarStyles';
 
 const FALLBACK = { lat: -17.381592, lng: -66.165220 }; // referencia "casa" por ahora fija
 
 const CollarLocationScreen = () => {
+  const { t, i18n } = useTranslation();
+  const { settings } = useSettings();
+
+  const isDark = settings?.theme === 'dark';
+
+  const palette = {
+    background: isDark ? '#0f172a' : '#f8f9fa',
+    textPrimary: isDark ? '#f1f5f9' : '#212529',
+    textSecondary: isDark ? '#94a3b8' : '#6c757d',
+    error: isDark ? '#f87171' : '#dc3545',
+    primary: '#42a8a1',
+  };
+
   const [ubicacionData, setUbicacionData] = useState({
     latitud: FALLBACK.lat,
     longitud: FALLBACK.lng,
-    estado: 'Buscando GPS...',
+    estado: t('collarLocation.status.searching_gps'),
     ultima_actualizacion: null
   });
 
@@ -58,12 +73,12 @@ const CollarLocationScreen = () => {
   };
 
   const getZonaStatus = (distKm) => {
-    if (!Number.isFinite(distKm)) return { texto: 'Ubicación no disponible', color: '#6c757d', emoji: '📍' };
-    if (distKm < 0.05) return { texto: 'En casa', color: '#28a745', emoji: '🏠' };
-    if (distKm < 0.2) return { texto: 'Cerca de casa', color: '#17a2b8', emoji: '🚶‍♂️' };
-    if (distKm < 0.5) return { texto: 'En el vecindario', color: '#ffc107', emoji: '🏘️' };
-    if (distKm < 2) return { texto: 'En la ciudad', color: '#fd7e14', emoji: '🏙️' };
-    return { texto: 'Lejos de casa', color: '#dc3545', emoji: '⚠️' };
+    if (!Number.isFinite(distKm)) return { texto: t('collarLocation.zone.location_not_available'), color: '#6c757d', emoji: '📍' };
+    if (distKm < 0.05) return { texto: t('collarLocation.zone.at_home'), color: '#28a745', emoji: '🏠' };
+    if (distKm < 0.2) return { texto: t('collarLocation.zone.near_home'), color: '#17a2b8', emoji: '🚶‍♂️' };
+    if (distKm < 0.5) return { texto: t('collarLocation.zone.in_neighborhood'), color: '#ffc107', emoji: '🏘️' };
+    if (distKm < 2) return { texto: t('collarLocation.zone.in_city'), color: '#fd7e14', emoji: '🏙️' };
+    return { texto: t('collarLocation.zone.far_from_home'), color: '#dc3545', emoji: '⚠️' };
   };
 
   // -------------------------
@@ -86,8 +101,8 @@ const CollarLocationScreen = () => {
           setUbicacionData({
             latitud: valida ? lat : FALLBACK.lat,
             longitud: valida ? lng : FALLBACK.lng,
-            estado: valida ? 'GPS activo' : 'Sin señal GPS',
-            ultima_actualizacion: new Date().toLocaleString('es-BO', { hour12: false })
+            estado: valida ? t('collar.location.gps_active') : t('collar.location.no_gps_signal'),
+            ultima_actualizacion: new Date().toLocaleString(i18n.language === 'en' ? 'en-US' : 'es-BO', { hour12: false })
           });
 
           setCargando(false);
@@ -96,7 +111,7 @@ const CollarLocationScreen = () => {
         },
         (err) => {
           console.error('Error cargando ubicación:', err);
-          setError('No se pudo cargar la ubicación.');
+          setError(t('collarLocation.errors.load_location'));
           setCargando(false);
           setRefreshing(false);
         }
@@ -105,7 +120,7 @@ const CollarLocationScreen = () => {
       return unsubscribe;
     } catch (err) {
       console.error('Error conectando:', err);
-      setError('Error de conexión.');
+      setError(t('collarLocation.errors.connection'));
       setCargando(false);
       setRefreshing(false);
       return null;
@@ -128,7 +143,7 @@ const CollarLocationScreen = () => {
   // -------------------------
   // Derivados
   // -------------------------
-  const gpsActivo = ubicacionData.estado === 'GPS activo';
+  const gpsActivo = ubicacionData.estado === t('collar.location.gps_active');
 
   const distanciaDesdeCasaKm = useMemo(() => {
     return calcularDistanciaKm(FALLBACK.lat, FALLBACK.lng, ubicacionData.latitud, ubicacionData.longitud);
@@ -139,19 +154,19 @@ const CollarLocationScreen = () => {
   }, [distanciaDesdeCasaKm]);
 
   const tipRapido = gpsActivo
-    ? 'Tip: si ves un salto raro, actualiza y mira si se repite.'
-    : 'Tip: llévalo a un lugar abierto (sin techo) y vuelve a intentar.';
+    ? t('collarLocation.tips.active')
+    : t('collarLocation.tips.inactive');
 
   const abrirEnGoogleMaps = () => {
     const url = `https://www.google.com/maps/search/?api=1&query=${ubicacionData.latitud},${ubicacionData.longitud}`;
-    Linking.openURL(url).catch(() => Alert.alert('Error', 'No se pudo abrir Google Maps'));
+    Linking.openURL(url).catch(() => Alert.alert(t('common.error'), t('collarLocation.errors.open_google_maps')));
   };
 
   const verCoordenadas = () => {
     Alert.alert(
-      'Coordenadas GPS',
-      `Latitud: ${ubicacionData.latitud.toFixed(6)}\nLongitud: ${ubicacionData.longitud.toFixed(6)}`,
-      [{ text: 'Cerrar', style: 'cancel' }]
+      t('collarLocation.alerts.gps_coordinates_title'),
+      `${t('collarLocation.labels.latitude')}: ${ubicacionData.latitud.toFixed(6)}\n${t('collarLocation.labels.longitude')}: ${ubicacionData.longitud.toFixed(6)}`,
+      [{ text: t('common.close'), style: 'cancel' }]
     );
   };
 
@@ -160,10 +175,10 @@ const CollarLocationScreen = () => {
   // -------------------------
   if (cargando) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa' }}>
-        <ActivityIndicator size="large" color="#42a8a1" />
-        <Text style={{ marginTop: 15, fontSize: 16, color: '#6c757d', fontWeight: '500' }}>
-          Obteniendo ubicación GPS...
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background }}>
+        <ActivityIndicator size="large" color={palette.primary} />
+        <Text style={{ marginTop: 15, fontSize: 16, color: palette.textSecondary, fontWeight: '500' }}>
+          {t('collarLocation.loading.getting_gps_location')}
         </Text>
       </View>
     );
@@ -171,48 +186,47 @@ const CollarLocationScreen = () => {
 
   if (error) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f8f9fa', padding: 20 }}>
-        <Text style={{ fontSize: 18, color: '#dc3545', marginBottom: 10, fontWeight: '600' }}>Error</Text>
-        <Text style={{ fontSize: 14, color: '#6c757d', textAlign: 'center' }}>{error}</Text>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.background, padding: 20 }}>
+        <Text style={{ fontSize: 18, color: palette.error, marginBottom: 10, fontWeight: '600' }}>{t('common.error')}</Text>
+        <Text style={{ fontSize: 14, color: palette.textSecondary, textAlign: 'center' }}>{error}</Text>
       </View>
     );
   }
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: '#f8f9fa' }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      style={{ flex: 1, backgroundColor: palette.background }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[palette.primary]} tintColor={palette.primary} />}
       showsVerticalScrollIndicator={false}
     >
-      <Container>
-        {/* ESTADO + ZONA (arriba, claro) */}
-        <StatusCard statusColor={gpsActivo ? '#28a745' : '#dc3545'}>
+      <Container isDark={isDark}>
+        <StatusCard isDark={isDark} statusColor={gpsActivo ? '#28a745' : '#dc3545'}>
           <StatusIcon>📡</StatusIcon>
           <View style={{ flex: 1 }}>
-            <StatusTitle>Estado GPS</StatusTitle>
-            <StatusDescription>
-              {gpsActivo ? `Activo • ${zonaActual.texto}` : 'Sin señal'}
+            <StatusTitle isDark={isDark}>{t('collarLocation.sections.gps_status')}</StatusTitle>
+            <StatusDescription isDark={isDark}>
+              {gpsActivo ? `${t('collar.location.active')} • ${zonaActual.texto}` : t('collar.location.no_signal_short')}
             </StatusDescription>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4 }}>
-              Actualizado: {ubicacionData.ultima_actualizacion || '—'}
+            <Text style={{ fontSize: 11, color: palette.textSecondary, marginTop: 4 }}>
+              {t('collarLocation.labels.updated')}: {ubicacionData.ultima_actualizacion || '—'}
             </Text>
-            <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 6 }}>
+            <Text style={{ fontSize: 11, color: palette.textSecondary, marginTop: 6 }}>
               {tipRapido}
             </Text>
           </View>
         </StatusCard>
 
-        <StatusCard statusColor={zonaActual.color}>
+        <StatusCard isDark={isDark} statusColor={zonaActual.color}>
           <StatusIcon>{zonaActual.emoji}</StatusIcon>
           <View style={{ flex: 1 }}>
-            <StatusTitle>Ubicación estimada</StatusTitle>
-            <StatusDescription>
-              {zonaActual.texto} • {formatearDistancia(distanciaDesdeCasaKm)} desde casa
+            <StatusTitle isDark={isDark}>{t('collarLocation.sections.estimated_location')}</StatusTitle>
+            <StatusDescription isDark={isDark}>
+              {zonaActual.texto} • {formatearDistancia(distanciaDesdeCasaKm)} {t('collarLocation.labels.from_home')}
             </StatusDescription>
           </View>
         </StatusCard>
 
-        <MapContainer style={{ height: 350, marginBottom: 14 }}>
+        <MapContainer isDark={isDark} style={{ height: 350, marginBottom: 14 }}>
           <MapView
             style={{ flex: 1 }}
             region={{
@@ -229,8 +243,8 @@ const CollarLocationScreen = () => {
           >
             <Marker
               coordinate={{ latitude: ubicacionData.latitud, longitude: ubicacionData.longitud }}
-              title="🐕 Mascota"
-              description={gpsActivo ? zonaActual.texto : 'Sin señal GPS'}
+              title={t('collarLocation.map.pet_title')}
+              description={gpsActivo ? zonaActual.texto : t('collar.location.no_gps_signal')}
               pinColor="#42a8a1"
             />
 
@@ -244,70 +258,54 @@ const CollarLocationScreen = () => {
 
             <Marker
               coordinate={{ latitude: FALLBACK.lat, longitude: FALLBACK.lng }}
-              title="🏠 Casa"
-              description="Punto de referencia"
+              title={t('collarLocation.map.home_title')}
+              description={t('collarLocation.map.reference_point')}
               pinColor="#fd7e14"
             />
           </MapView>
         </MapContainer>
 
-        {/* ACCIONES (justo debajo del mapa) */}
         <ActionButtonsContainer>
-          <ActionButton onPress={abrirEnGoogleMaps}>
+          <ActionButton isDark={isDark} onPress={abrirEnGoogleMaps}>
             <StatusIcon style={{ fontSize: 18 }}>🗺️</StatusIcon>
-            <ActionButtonText>Google Maps</ActionButtonText>
+            <ActionButtonText>{t('collarLocation.actions.google_maps')}</ActionButtonText>
           </ActionButton>
 
-          <ActionButton onPress={verCoordenadas}>
+          <ActionButton isDark={isDark} onPress={verCoordenadas}>
             <StatusIcon style={{ fontSize: 18 }}>📋</StatusIcon>
-            <ActionButtonText>Coordenadas</ActionButtonText>
+            <ActionButtonText>{t('collarLocation.actions.coordinates')}</ActionButtonText>
           </ActionButton>
         </ActionButtonsContainer>
 
-        {/* INFO IMPORTANTE (abajo, corto) */}
-        <InfoSection>
-          <SectionTitle>Datos </SectionTitle>
+        <InfoSection isDark={isDark}>
+          <SectionTitle isDark={isDark}>{t('collarLocation.sections.data')}</SectionTitle>
 
-          {/* Distancia (no repetimos en 3 lugares, solo aquí en tarjeta) */}
           <MetricsGrid>
-            <MetricCard>
-              <MetricTitle>Distancia desde casa</MetricTitle>
+            <MetricCard isDark={isDark}>
+              <MetricTitle isDark={isDark}>{t('collarLocation.metrics.distance_from_home')}</MetricTitle>
               <MetricValue color={zonaActual.color}>
                 {formatearDistancia(distanciaDesdeCasaKm)}
-                <MetricUnit />
+                <MetricUnit isDark={isDark} />
               </MetricValue>
-              <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4 }}>
-                Ayuda a saber si está cerca o lejos.
+              <Text style={{ fontSize: 11, color: palette.textSecondary, marginTop: 4 }}>
+                {t('collarLocation.metrics.distance_help')}
               </Text>
             </MetricCard>
 
-            <MetricCard>
-              <MetricTitle>Referencia (Casa)</MetricTitle>
-              <MetricValue color="#6c757d">
-                Activa
-                <MetricUnit />
+            <MetricCard isDark={isDark}>
+              <MetricTitle isDark={isDark}>{t('collarLocation.metrics.reference_home')}</MetricTitle>
+              <MetricValue color={palette.textSecondary}>
+                {t('collarLocation.metrics.active')}
+                <MetricUnit isDark={isDark} />
               </MetricValue>
-              <Text style={{ fontSize: 11, color: '#6c757d', marginTop: 4 }}>
-                Se podrá configurar después.
+              <Text style={{ fontSize: 11, color: palette.textSecondary, marginTop: 4 }}>
+                {t('collarLocation.metrics.can_be_configured_later')}
               </Text>
             </MetricCard>
           </MetricsGrid>
 
-          {/* Coordenadas (para compartir con alguien) */}
-          {/*<View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-            <CoordinateCard>
-              <CoordinateLabel>Latitud</CoordinateLabel>
-              <CoordinateValue>{ubicacionData.latitud.toFixed(6)}</CoordinateValue>
-            </CoordinateCard>
-
-            <CoordinateCard>
-              <CoordinateLabel>Longitud</CoordinateLabel>
-              <CoordinateValue>{ubicacionData.longitud.toFixed(6)}</CoordinateValue>
-            </CoordinateCard>
-          </View>*/}	
-
-          <Text style={{ marginTop: 10, fontSize: 11, color: '#6c757d', lineHeight: 16 }}>
-            Consejo: si el GPS está activo pero la ubicación no se mueve, actualiza y revisa el historial.
+          <Text style={{ marginTop: 10, fontSize: 11, color: palette.textSecondary, lineHeight: 16 }}>
+            {t('collarLocation.sections.final_tip')}
           </Text>
         </InfoSection>
       </Container>

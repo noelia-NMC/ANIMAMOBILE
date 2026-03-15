@@ -11,8 +11,11 @@ import {
   Image,
 } from 'react-native';
 import { ref, onValue } from 'firebase/database';
-import { db } from '../../../config/firebaseConfig';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useSettings } from '../../../context/SettingsContext';
+
+import { db } from '../../../config/firebaseConfig';
 import {
   Container,
   RescatesList,
@@ -26,7 +29,6 @@ import {
   StatusText,
   CardDescription,
   InfoRow,
-  InfoIcon,
   InfoText,
   EmptyState,
   EmptyIcon,
@@ -40,6 +42,10 @@ import {
 } from '../../../styles/RescatesStyles';
 
 const RescatesFinalizadosTab = () => {
+  const { t } = useTranslation();
+  const { settings } = useSettings();
+  const isDark = settings.theme === 'dark';
+
   const [rescatesFinalizados, setRescatesFinalizados] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,29 +60,51 @@ const RescatesFinalizadosTab = () => {
 
   const getAnimalInitial = useCallback((descripcion = '') => {
     const desc = descripcion.toLowerCase();
-    if (desc.includes('perro') || desc.includes('cachorro')) return '🐕';
-    if (desc.includes('gato') || desc.includes('gatito')) return '🐱';
-    if (desc.includes('ave') || desc.includes('pájaro')) return '🐦';
+
+    if (
+      desc.includes('perro') ||
+      desc.includes('cachorro') ||
+      desc.includes('dog') ||
+      desc.includes('puppy')
+    ) return '🐕';
+
+    if (
+      desc.includes('gato') ||
+      desc.includes('gatito') ||
+      desc.includes('cat') ||
+      desc.includes('kitten')
+    ) return '🐱';
+
+    if (
+      desc.includes('ave') ||
+      desc.includes('pájaro') ||
+      desc.includes('pajaro') ||
+      desc.includes('bird')
+    ) return '🐦';
+
     return '🐾';
   }, []);
 
   const getTimeAgo = useCallback((fecha) => {
-    if (!fecha) return 'Fecha no disponible';
+    if (!fecha) return t('rescues.common.date_not_available');
+
     const then = new Date(fecha);
-    if (Number.isNaN(then.getTime())) return 'Fecha no válida';
+    if (Number.isNaN(then.getTime())) return t('rescues.common.invalid_date');
 
     const diffInMinutes = Math.floor((Date.now() - then.getTime()) / (1000 * 60));
 
-    if (diffInMinutes < 1) return 'Hace un momento';
-    if (diffInMinutes < 60) return `Hace ${diffInMinutes} min`;
-    if (diffInMinutes < 1440) return `Hace ${Math.floor(diffInMinutes / 60)} h`;
+    if (diffInMinutes < 1) return t('rescues.common.just_now');
+    if (diffInMinutes < 60) return t('rescues.common.minutes_ago', { count: diffInMinutes });
+    if (diffInMinutes < 1440) {
+      return t('rescues.common.hours_ago', { count: Math.floor(diffInMinutes / 60) });
+    }
 
     const diffInDays = Math.floor(diffInMinutes / 1440);
-    if (diffInDays === 1) return 'Hace 1 día';
-    if (diffInDays < 7) return `Hace ${diffInDays} días`;
+    if (diffInDays === 1) return t('rescues.common.one_day_ago');
+    if (diffInDays < 7) return t('rescues.common.days_ago', { count: diffInDays });
 
-    return `Hace ${Math.floor(diffInDays / 7)} semanas`;
-  }, []);
+    return t('rescues.common.weeks_ago', { count: Math.floor(diffInDays / 7) });
+  }, [t]);
 
   const calcularDuracionRescate = useCallback((rescate) => {
     if (!rescate?.fechaFinalizacion) return null;
@@ -96,18 +124,21 @@ const RescatesFinalizadosTab = () => {
   }, []);
 
   const formatearFecha = useCallback((fecha) => {
-    if (!fecha) return 'Fecha no disponible';
-    const dateObj = new Date(fecha);
-    if (Number.isNaN(dateObj.getTime())) return 'Fecha no válida';
+    if (!fecha) return t('rescues.common.date_not_available');
 
-    return dateObj.toLocaleDateString('es-ES', {
+    const dateObj = new Date(fecha);
+    if (Number.isNaN(dateObj.getTime())) return t('rescues.common.invalid_date');
+
+    const locale = settings.language === 'en' ? 'en-US' : 'es-ES';
+
+    return dateObj.toLocaleDateString(locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
     });
-  }, []);
+  }, [settings.language, t]);
 
   useEffect(() => {
     const rescatesRef = ref(db, 'rescates');
@@ -192,31 +223,31 @@ const RescatesFinalizadosTab = () => {
     try {
       const duracion = calcularDuracionRescate(rescate);
 
-      const mensaje = `RESCATE EXITOSO EN ANIMA
+      const mensaje = `${t('rescues.finished.share_title')}
 
 ${rescate.descripcion}
 
-👤 Rescatista: ${rescate.ayudante || 'Voluntario'}
-${duracion ? `⏱️ Tiempo: ${duracion.texto}` : ''}
+👤 ${t('rescues.finished.rescuer')}: ${rescate.ayudante || t('rescues.finished.volunteer')}
+${duracion ? `⏱️ ${t('rescues.finished.duration')}: ${duracion.texto}` : ''}
 ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
 
-🐾 Gracias por ayudar`;
+🐾 ${t('rescues.finished.share_footer')}`;
 
       await Share.share({
-        title: 'Rescate exitoso',
+        title: t('rescues.finished.share_modal_title'),
         message: mensaje,
       });
     } catch (error) {
-      Alert.alert('No se pudo compartir');
+      Alert.alert(t('common.error'), t('rescues.finished.share_error'));
     }
   };
 
   if (loading) {
     return (
-      <Container>
+      <Container dark={isDark}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontSize: 16, color: '#4b5563', fontWeight: '500' }}>
-            Cargando rescates finalizados...
+          <Text style={{ fontSize: 16, color: isDark ? '#cbd5e1' : '#4b5563', fontWeight: '500' }}>
+            {t('rescues.finished.loading')}
           </Text>
         </View>
       </Container>
@@ -224,24 +255,24 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
   }
 
   return (
-    <Container>
+    <Container dark={isDark}>
       {rescatesFinalizados.length > 0 ? (
-        <StatsContainer>
+        <StatsContainer dark={isDark}>
           <StatItem>
             <StatNumber>{estadisticas.totalFinalizados}</StatNumber>
-            <StatLabel>Exitosos</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.finished.stats.successful')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.promedioTiempo}min</StatNumber>
-            <StatLabel>Promedio</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.finished.stats.average')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.rescatesConFoto}</StatNumber>
-            <StatLabel>Con foto</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.finished.stats.with_photo')}</StatLabel>
           </StatItem>
           <StatItem>
             <StatNumber>{estadisticas.rescatesConComentario}</StatNumber>
-            <StatLabel>Con comentario</StatLabel>
+            <StatLabel dark={isDark}>{t('rescues.finished.stats.with_comment')}</StatLabel>
           </StatItem>
         </StatsContainer>
       ) : null}
@@ -258,119 +289,117 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
           }
         >
           {rescatesFinalizados.length > 0 ? (
-            rescatesFinalizados.map((rescate, index) => (
-              <RescateCard key={rescate.id} onPress={() => abrirModalDetalles(rescate)} finalizado>
-                <CardHeader>
-                  <AnimalAvatar small>
-                    <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
-                  </AnimalAvatar>
+            rescatesFinalizados.map((rescate, index) => {
+              const duracion = calcularDuracionRescate(rescate);
 
-                  <CardContent>
-                    <CardTitle>Rescate #{index + 1}</CardTitle>
-                    <StatusChip estado="finalizado" small>
-                      <StatusText small>Finalizado</StatusText>
-                    </StatusChip>
-                  </CardContent>
-                </CardHeader>
+              return (
+                <RescateCard key={rescate.id} onPress={() => abrirModalDetalles(rescate)} dark={isDark}>
+                  <CardHeader>
+                    <AnimalAvatar small dark={isDark}>
+                      <AnimalInitial small>{getAnimalInitial(rescate.descripcion)}</AnimalInitial>
+                    </AnimalAvatar>
 
-                <CardDescription>
-                  {rescate.descripcion?.length > 100
-                    ? `${rescate.descripcion.substring(0, 100)}...`
-                    : rescate.descripcion}
-                </CardDescription>
+                    <CardContent>
+                      <CardTitle dark={isDark}>
+                        {t('rescues.finished.card_title', { index: index + 1 })}
+                      </CardTitle>
+                      <StatusChip estado="finalizado" small>
+                        <StatusText small>{t('rescues.finished.status')}</StatusText>
+                      </StatusChip>
+                    </CardContent>
+                  </CardHeader>
 
-                <InfoRow>
-                  <InfoText>Finalizado: {getTimeAgo(rescate.fechaFinalizacion)}</InfoText>
-                </InfoRow>
+                  <CardDescription dark={isDark}>
+                    {rescate.descripcion?.length > 100
+                      ? `${rescate.descripcion.substring(0, 100)}...`
+                      : rescate.descripcion}
+                  </CardDescription>
 
-                <InfoRow>
-                  <InfoText>Rescatista: {rescate.ayudante || 'Voluntario'}</InfoText>
-                </InfoRow>
-
-                {calcularDuracionRescate(rescate) ? (
                   <InfoRow>
-                    <InfoText>
-                      <DurationText>
-                        Duración: {calcularDuracionRescate(rescate).texto}
-                      </DurationText>
+                    <InfoText dark={isDark}>
+                      {t('rescues.finished.finished_at')}: {getTimeAgo(rescate.fechaFinalizacion)}
                     </InfoText>
                   </InfoRow>
-                ) : null}
 
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginTop: 12,
-                    paddingTop: 12,
-                    borderTopWidth: 1,
-                    borderTopColor: '#f3f4f6',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    {rescate.fotoProgreso ? (
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 4,
-                          borderRadius: 12,
-                          marginRight: 8,
-                        }}
-                      >
-                        <Text style={{ color: 'black', fontSize: 10, fontWeight: '600' }}>
-                          📷 Foto
-                        </Text>
-                      </View>
-                    ) : null}
+                  <InfoRow>
+                    <InfoText dark={isDark}>
+                      {t('rescues.finished.rescuer')}:{' '}
+                      {rescate.ayudante || t('rescues.finished.volunteer')}
+                    </InfoText>
+                  </InfoRow>
 
-                    {rescate.comentarioFinal ? (
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 4,
-                          borderRadius: 12,
-                        }}
-                      >
-                        <Text style={{ color: 'black', fontSize: 10, fontWeight: '600' }}>
-                          💬 Comentario
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  {duracion ? (
+                    <InfoRow>
+                      <InfoText dark={isDark}>
+                        <DurationText>
+                          {t('rescues.finished.duration')}: {duracion.texto}
+                        </DurationText>
+                      </InfoText>
+                    </InfoRow>
+                  ) : null}
 
-                  <TouchableOpacity
+                  <View
                     style={{
-                      backgroundColor: '#42a8a1',
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 8,
                       flexDirection: 'row',
+                      justifyContent: 'space-between',
                       alignItems: 'center',
+                      marginTop: 12,
+                      paddingTop: 12,
+                      borderTopWidth: 1,
+                      borderTopColor: isDark ? '#334155' : '#f3f4f6',
                     }}
-                    onPress={() => abrirModalDetalles(rescate)}
                   >
-                    <Ionicons name="eye-outline" size={14} color="white" />
-                    <Text
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {rescate.fotoProgreso ? (
+                        <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, marginRight: 8 }}>
+                          <Text style={{ color: isDark ? '#e5e7eb' : 'black', fontSize: 10, fontWeight: '600' }}>
+                            📷 {t('rescues.finished.photo_tag')}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {rescate.comentarioFinal ? (
+                        <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 }}>
+                          <Text style={{ color: isDark ? '#e5e7eb' : 'black', fontSize: 10, fontWeight: '600' }}>
+                            💬 {t('rescues.finished.comment_tag')}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <TouchableOpacity
                       style={{
-                        color: 'white',
-                        fontSize: 12,
-                        fontWeight: '600',
-                        marginLeft: 4,
+                        backgroundColor: '#42a8a1',
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
                       }}
+                      onPress={() => abrirModalDetalles(rescate)}
                     >
-                      Detalles
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </RescateCard>
-            ))
+                      <Ionicons name="eye-outline" size={14} color="white" />
+                      <Text
+                        style={{
+                          color: 'white',
+                          fontSize: 12,
+                          fontWeight: '600',
+                          marginLeft: 4,
+                        }}
+                      >
+                        {t('rescues.finished.details_button')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </RescateCard>
+              );
+            })
           ) : (
             <EmptyState>
               <EmptyIcon>📋</EmptyIcon>
-              <EmptyTitle>Aún no hay rescates finalizados</EmptyTitle>
-              <EmptySubtitle>
-                Cuando se vayan cerrando casos, aparecerán aquí.
+              <EmptyTitle dark={isDark}>{t('rescues.finished.empty_title')}</EmptyTitle>
+              <EmptySubtitle dark={isDark}>
+                {t('rescues.finished.empty_subtitle')}
               </EmptySubtitle>
             </EmptyState>
           )}
@@ -389,7 +418,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
         >
           <View
             style={{
-              backgroundColor: 'white',
+              backgroundColor: isDark ? '#111827' : 'white',
               borderRadius: 20,
               padding: 24,
               width: '100%',
@@ -405,21 +434,22 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 marginBottom: 20,
                 paddingBottom: 16,
                 borderBottomWidth: 1,
-                borderBottomColor: '#f3f4f6',
+                borderBottomColor: isDark ? '#334155' : '#f3f4f6',
               }}
             >
               <Text
                 style={{
                   fontSize: 18,
                   fontWeight: 'bold',
-                  color: '#1f2937',
+                  color: isDark ? '#f9fafb' : '#1f2937',
                   flex: 1,
                 }}
               >
-                Detalles del rescate
+                {t('rescues.finished.modal_title')}
               </Text>
+
               <TouchableOpacity onPress={cerrarModal}>
-                <Ionicons name="close" size={24} color="#666" />
+                <Ionicons name="close" size={24} color={isDark ? '#cbd5e1' : '#666'} />
               </TouchableOpacity>
             </View>
 
@@ -430,18 +460,18 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                     style={{
                       fontSize: 16,
                       fontWeight: '600',
-                      color: '#1f2937',
+                      color: isDark ? '#f9fafb' : '#1f2937',
                       marginBottom: 8,
                     }}
                   >
-                    Descripción
+                    {t('rescues.finished.description')}
                   </Text>
                   <Text
                     style={{
                       fontSize: 14,
-                      color: '#4b5563',
+                      color: isDark ? '#cbd5e1' : '#4b5563',
                       lineHeight: 20,
-                      backgroundColor: '#f8fafc',
+                      backgroundColor: isDark ? '#0f172a' : '#f8fafc',
                       padding: 12,
                       borderRadius: 8,
                     }}
@@ -455,26 +485,37 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                     style={{
                       fontSize: 16,
                       fontWeight: '600',
-                      color: '#1f2937',
+                      color: isDark ? '#f9fafb' : '#1f2937',
                       marginBottom: 12,
                     }}
                   >
-                    Información
+                    {t('rescues.finished.information')}
                   </Text>
 
-                  <View style={{ backgroundColor: '#f8fafc', padding: 12, borderRadius: 8 }}>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                      Rescatista: {rescateSeleccionado.ayudante || 'Voluntario'}
+                  <View
+                    style={{
+                      backgroundColor: isDark ? '#0f172a' : '#f8fafc',
+                      padding: 12,
+                      borderRadius: 8,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                      {t('rescues.finished.rescuer')}:{' '}
+                      {rescateSeleccionado.ayudante || t('rescues.finished.volunteer')}
                     </Text>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                      Reportado por: {rescateSeleccionado.creador || 'Usuario anónimo'}
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                      {t('rescues.finished.reported_by')}:{' '}
+                      {rescateSeleccionado.creador || t('rescues.finished.anonymous')}
                     </Text>
-                    <Text style={{ fontSize: 13, color: '#4b5563', marginBottom: 6 }}>
-                      Finalizado: {formatearFecha(rescateSeleccionado.fechaFinalizacion)}
+                    <Text style={{ fontSize: 13, color: isDark ? '#cbd5e1' : '#4b5563', marginBottom: 6 }}>
+                      {t('rescues.finished.finished_date')}:{' '}
+                      {formatearFecha(rescateSeleccionado.fechaFinalizacion)}
                     </Text>
+
                     {calcularDuracionRescate(rescateSeleccionado) ? (
                       <Text style={{ fontSize: 13, color: '#42a8a1', fontWeight: '600' }}>
-                        Duración: {calcularDuracionRescate(rescateSeleccionado).texto}
+                        {t('rescues.finished.duration')}:{' '}
+                        {calcularDuracionRescate(rescateSeleccionado).texto}
                       </Text>
                     ) : null}
                   </View>
@@ -486,19 +527,20 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       style={{
                         fontSize: 16,
                         fontWeight: '600',
-                        color: '#1f2937',
+                        color: isDark ? '#f9fafb' : '#1f2937',
                         marginBottom: 8,
                       }}
                     >
-                      Foto del rescate
+                      {t('rescues.finished.photo')}
                     </Text>
+
                     <Image
                       source={{ uri: rescateSeleccionado.fotoProgreso }}
                       style={{
                         width: '100%',
                         height: 200,
                         borderRadius: 12,
-                        backgroundColor: '#f3f4f6',
+                        backgroundColor: isDark ? '#1f2937' : '#f3f4f6',
                       }}
                       resizeMode="cover"
                     />
@@ -511,15 +553,16 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       style={{
                         fontSize: 16,
                         fontWeight: '600',
-                        color: '#1f2937',
+                        color: isDark ? '#f9fafb' : '#1f2937',
                         marginBottom: 8,
                       }}
                     >
-                      Comentario final
+                      {t('rescues.finished.final_comment')}
                     </Text>
+
                     <View
                       style={{
-                        backgroundColor: '#f0f9ff',
+                        backgroundColor: isDark ? '#082f49' : '#f0f9ff',
                         padding: 12,
                         borderRadius: 8,
                         borderLeftWidth: 4,
@@ -529,7 +572,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                       <Text
                         style={{
                           fontSize: 14,
-                          color: '#1f2937',
+                          color: isDark ? '#e0f2fe' : '#1f2937',
                           fontStyle: 'italic',
                           lineHeight: 20,
                         }}
@@ -548,7 +591,7 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 gap: 12,
                 paddingTop: 16,
                 borderTopWidth: 1,
-                borderTopColor: '#f3f4f6',
+                borderTopColor: isDark ? '#334155' : '#f3f4f6',
               }}
             >
               <TouchableOpacity
@@ -569,14 +612,14 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
               >
                 <Ionicons name="share-outline" size={16} color="white" />
                 <Text style={{ color: 'white', fontWeight: 'bold', marginLeft: 6 }}>
-                  Compartir
+                  {t('rescues.finished.share_button')}
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={{
                   flex: 1,
-                  backgroundColor: '#f1f5f9',
+                  backgroundColor: isDark ? '#1f2937' : '#f1f5f9',
                   paddingVertical: 12,
                   paddingHorizontal: 16,
                   borderRadius: 10,
@@ -585,7 +628,9 @@ ${rescate.comentarioFinal ? `💬 ${rescate.comentarioFinal}` : ''}
                 }}
                 onPress={cerrarModal}
               >
-                <Text style={{ color: '#64748b', fontWeight: 'bold' }}>Cerrar</Text>
+                <Text style={{ color: isDark ? '#e5e7eb' : '#64748b', fontWeight: 'bold' }}>
+                  {t('common.close')}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

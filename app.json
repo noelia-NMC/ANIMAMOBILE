@@ -31,20 +31,17 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "extra": {
-      "eas": {
-        "projectId": "540eadaf-b0b7-4fa2-b557-637fa87e6122"
-      }
-    },
-    "owner": "noeliamorato",
+    "owner": "noeliamc",
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "updates": {
-      "url": "https://u.expo.dev/540eadaf-b0b7-4fa2-b557-637fa87e6122"
-    },
     "plugins": [
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d20c7180-9b32-488b-9f67-2ffbf1b10b9b"
+      }
+    }
   }
 }
