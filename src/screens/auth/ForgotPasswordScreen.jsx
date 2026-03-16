@@ -1,5 +1,12 @@
-import React, { useState } from 'react';
-import { Alert, Keyboard, TouchableWithoutFeedback } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Keyboard,
+  TouchableWithoutFeedback,
+  Platform,
+  ScrollView,
+  Animated,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { forgotPassword } from '../../services/passwordResetService';
 
@@ -19,6 +26,36 @@ import {
 const ForgotPasswordScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const keyboardShow = Keyboard.addListener(showEvent, (e) => {
+      const keyboardHeight = e?.endCoordinates?.height || 0;
+
+      Animated.timing(translateY, {
+        toValue: -(keyboardHeight * 0.35 + 40),
+        duration: Platform.OS === 'ios' ? 250 : 220,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    const keyboardHide = Keyboard.addListener(hideEvent, () => {
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: Platform.OS === 'ios' ? 250 : 220,
+        useNativeDriver: true,
+      }).start();
+    });
+
+    return () => {
+      keyboardShow.remove();
+      keyboardHide.remove();
+    };
+  }, [translateY]);
 
   const handleSendCode = async () => {
     if (!email.trim()) {
@@ -52,35 +89,68 @@ const ForgotPasswordScreen = ({ navigation }) => {
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
         >
-          <FormContainer style={{ marginTop: 40 }}>
-            <InputLabel>Recuperar contraseña</InputLabel>
+          <ScrollView
+            style={{ width: '100%' }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: 'center',
+              width: '100%',
+            }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            <Animated.View
+              style={{
+                width: '100%',
+                transform: [{ translateY }],
+              }}
+            >
+              <FormContainer
+                style={{
+                  marginTop: 40,
+                  width: '100%',
+                  maxWidth: 420,
+                  alignSelf: 'center',
+                }}
+              >
+                <InputLabel>Recuperar contraseña</InputLabel>
 
-            <InputLabel>Correo electrónico</InputLabel>
-            <InputContainer focused={email.length > 0}>
-              <IconContainer>
-                <Ionicons name="mail-outline" size={18} color="#5dc1b9" />
-              </IconContainer>
-              <Input
-                placeholder="tu@correo.com"
-                placeholderTextColor="rgba(93, 193, 185, 0.6)"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                editable={!loading}
-              />
-            </InputContainer>
+                <InputLabel>Correo electrónico</InputLabel>
+                <InputContainer focused={email.length > 0}>
+                  <IconContainer>
+                    <Ionicons name="mail-outline" size={18} color="#5dc1b9" />
+                  </IconContainer>
+                  <Input
+                    placeholder="tu@correo.com"
+                    placeholderTextColor="rgba(93, 193, 185, 0.6)"
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    editable={!loading}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSendCode}
+                  />
+                </InputContainer>
 
-            <Button onPress={handleSendCode} disabled={loading} activeOpacity={0.8}>
-              <ButtonText>{loading ? 'Enviando...' : 'Enviar código'}</ButtonText>
-              <Ionicons name="send-outline" size={18} color="#ffffff" style={{ marginLeft: 8 }} />
-            </Button>
+                <Button onPress={handleSendCode} disabled={loading} activeOpacity={0.8}>
+                  <ButtonText>{loading ? 'Enviando...' : 'Enviar código'}</ButtonText>
+                  <Ionicons
+                    name="send-outline"
+                    size={18}
+                    color="#ffffff"
+                    style={{ marginLeft: 8 }}
+                  />
+                </Button>
 
-            <LinkText onPress={() => navigation.goBack()}>
-              Volver al login
-            </LinkText>
-          </FormContainer>
+                <LinkText onPress={() => navigation.goBack()}>
+                  Volver al login
+                </LinkText>
+              </FormContainer>
+            </Animated.View>
+          </ScrollView>
         </GradientBackground>
       </Container>
     </TouchableWithoutFeedback>

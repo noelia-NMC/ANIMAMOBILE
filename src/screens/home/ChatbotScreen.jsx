@@ -49,6 +49,7 @@ const ChatbotScreen = ({ navigation }) => {
   const [messages, setMessages] = useState([]);
   const [isRestoring, setIsRestoring] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const USER = useMemo(() => ({ _id: 1, name: t('chatbot.you') }), [t]);
   const BOT = useMemo(() => ({ _id: 2, name: 'AnimBot' }), []);
@@ -150,47 +151,71 @@ const ChatbotScreen = ({ navigation }) => {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(messages)).catch(() => {});
   }, [messages, isRestoring]);
 
-  const onSend = useCallback(async (newMessages = []) => {
-    const userMessage = newMessages[0];
-    if (!userMessage?.text?.trim()) return;
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
 
-    setMessages((prev) => GiftedChat.append(prev, userMessage));
-    setIsLoading(true);
-    Keyboard.dismiss();
+    const keyboardShow = Keyboard.addListener(showEvent, (e) => {
+      const height = e?.endCoordinates?.height || 0;
 
-    try {
-      const snapshot = [userMessage, ...messagesRef.current].slice(0, HISTORY_TO_SEND);
-      const history = snapshot.reverse().map((msg) => ({
-        role: msg.user?._id === 1 ? 'user' : 'model',
-        parts: [{ text: msg.text }],
-      }));
+      // para calibrar si el teclado cubre el input o no
+      setKeyboardOffset(height * 0.30);
+    });
 
-      const response = await sendMobileQuery(userMessage.text, history);
+    const keyboardHide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOffset(0);
+    });
 
-      const botMessage = {
-        _id: `bot-${Date.now()}`,
-        text: response?.reply || t('chatbot.noResponse'),
-        createdAt: new Date(),
-        user: BOT,
-      };
+    return () => {
+      keyboardShow.remove();
+      keyboardHide.remove();
+    };
+  }, []);
 
-      setMessages((prev) => GiftedChat.append(prev, botMessage));
-    } catch (error) {
-      const isNetwork = (error?.message || '').toLowerCase().includes('network');
-      setMessages((prev) =>
-        GiftedChat.append(prev, {
-          _id: `error-${Date.now()}`,
-          text: isNetwork
-            ? t('chatbot.networkError')
-            : (error?.response?.data?.error || error?.message || t('chatbot.queryError')),
+  const onSend = useCallback(
+    async (newMessages = []) => {
+      const userMessage = newMessages[0];
+      if (!userMessage?.text?.trim()) return;
+
+      setMessages((prev) => GiftedChat.append(prev, userMessage));
+      setIsLoading(true);
+      Keyboard.dismiss();
+
+      try {
+        const snapshot = [userMessage, ...messagesRef.current].slice(0, HISTORY_TO_SEND);
+        const history = snapshot.reverse().map((msg) => ({
+          role: msg.user?._id === 1 ? 'user' : 'model',
+          parts: [{ text: msg.text }],
+        }));
+
+        const response = await sendMobileQuery(userMessage.text, history);
+
+        const botMessage = {
+          _id: `bot-${Date.now()}`,
+          text: response?.reply || t('chatbot.noResponse'),
           createdAt: new Date(),
           user: BOT,
-        })
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [BOT, t]);
+        };
+
+        setMessages((prev) => GiftedChat.append(prev, botMessage));
+      } catch (error) {
+        const isNetwork = (error?.message || '').toLowerCase().includes('network');
+        setMessages((prev) =>
+          GiftedChat.append(prev, {
+            _id: `error-${Date.now()}`,
+            text: isNetwork
+              ? t('chatbot.networkError')
+              : error?.response?.data?.error || error?.message || t('chatbot.queryError'),
+            createdAt: new Date(),
+            user: BOT,
+          })
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [BOT, t]
+  );
 
   if (isRestoring) {
     return (
@@ -203,16 +228,32 @@ const ChatbotScreen = ({ navigation }) => {
     );
   }
 
-  const renderBubbleSafe = (props) => {
-    const { key: _k, ...rest } = props || {};
-    return (
-      <Bubble
-        {...rest}
-        wrapperStyle={{ left: styles.bubbleLeft, right: styles.bubbleRight }}
-        textStyle={{ left: styles.textLeft, right: styles.textRight }}
-      />
-    );
-  };
+const renderBubbleSafe = (props) => {
+  const { key: _k, ...rest } = props || {};
+  return (
+    <Bubble
+      {...rest}
+      wrapperStyle={{
+        left: styles.bubbleLeft,
+        right: styles.bubbleRight,
+      }}
+      textStyle={{
+        left: styles.textLeft,
+        right: styles.textRight,
+      }}
+      timeTextStyle={{
+        left: {
+          color: COLORS.muted, // hora del bot
+          fontSize: 11,
+        },
+        right: {
+          color: COLORS.muted, // hora de tus mensajes
+          fontSize: 11,
+        },
+      }}
+    />
+  );
+};
 
   const renderInputToolbarSafe = (props) => {
     const { key: _k, ...rest } = props || {};
@@ -228,6 +269,7 @@ const ChatbotScreen = ({ navigation }) => {
   const renderSendSafe = (props) => {
     const { key: _k, ...rest } = props || {};
     const canSend = rest.text && rest.text.trim().length > 0;
+
     return (
       <Send {...rest} disabled={isLoading || !canSend} containerStyle={styles.sendContainer}>
         <View style={[styles.sendBtn, { opacity: canSend ? 1 : 0.55 }]}>
@@ -242,56 +284,80 @@ const ChatbotScreen = ({ navigation }) => {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: COLORS.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight + 10 : 0}
-    >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-        <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
-          <GiftedChat
-            messages={messages}
-            onSend={onSend}
-            user={USER}
-            placeholder={t('chatbot.placeholder')}
-            alwaysShowSend
-            isTyping={isLoading}
-            keyboardShouldPersistTaps="handled"
-            renderBubble={renderBubbleSafe}
-            renderInputToolbar={renderInputToolbarSafe}
-            renderSend={renderSendSafe}
-            bottomOffset={Platform.OS === 'ios' ? 18 : 18}
-            messagesContainerStyle={styles.messagesContainer}
-            scrollToBottom
-            scrollToBottomOffset={240}
-            minInputToolbarHeight={64}
-            listViewProps={{
-              keyboardShouldPersistTaps: 'handled',
-              contentContainerStyle: {
-                paddingTop: 10,
-                paddingBottom: 80,
-                backgroundColor: COLORS.bg,
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight + 10 : 0}
+      >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <View
+            style={[
+              styles.flex,
+              {
+                marginBottom: keyboardOffset,
               },
-            }}
-            textInputProps={{
-              placeholderTextColor: COLORS.muted,
-            }}
-            textInputStyle={styles.textInput}
-          />
-        </SafeAreaView>
-      </TouchableWithoutFeedback>
-    </KeyboardAvoidingView>
+            ]}
+          >
+            <GiftedChat
+              messages={messages}
+              onSend={onSend}
+              user={USER}
+              placeholder={t('chatbot.placeholder')}
+              alwaysShowSend
+              isTyping={isLoading}
+              keyboardShouldPersistTaps="handled"
+              renderBubble={renderBubbleSafe}
+              renderInputToolbar={renderInputToolbarSafe}
+              renderSend={renderSendSafe}
+              scrollToBottom
+              scrollToBottomOffset={240}
+              minInputToolbarHeight={64}
+              bottomOffset={Platform.OS === 'ios' ? 8 : 0}
+              messagesContainerStyle={styles.messagesContainer}
+              listViewProps={{
+                keyboardShouldPersistTaps: 'handled',
+                contentContainerStyle: styles.listContent,
+              }}
+              textInputProps={{
+                placeholderTextColor: COLORS.muted,
+                multiline: true,
+              }}
+              textInputStyle={styles.textInput}
+            />
+          </View>
+        </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const createStyles = (COLORS) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: COLORS.bg },
-    center: { justifyContent: 'center', alignItems: 'center' },
+    flex: {
+      flex: 1,
+    },
+
+    safeArea: {
+      flex: 1,
+      backgroundColor: COLORS.bg,
+    },
+
+    center: {
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
 
     messagesContainer: {
       backgroundColor: COLORS.bg,
-      paddingBottom: 10,
+      paddingBottom: 8,
+    },
+
+    listContent: {
+      paddingTop: 10,
+      paddingBottom: 95,
+      backgroundColor: COLORS.bg,
+      flexGrow: 1,
     },
 
     bubbleLeft: {
@@ -303,6 +369,7 @@ const createStyles = (COLORS) =>
       marginBottom: 2,
       maxWidth: '86%',
     },
+
     bubbleRight: {
       backgroundColor: COLORS.userBubble,
       borderRadius: 16,
@@ -312,16 +379,27 @@ const createStyles = (COLORS) =>
       maxWidth: '86%',
     },
 
-    textLeft: { color: COLORS.text, fontSize: 14.5, lineHeight: 20 },
-    textRight: { color: COLORS.text, fontSize: 14.5, lineHeight: 20 },
+    textLeft: {
+      color: COLORS.text,
+      fontSize: 14.5,
+      lineHeight: 20,
+    },
+
+    textRight: {
+      color: COLORS.text,
+      fontSize: 14.5,
+      lineHeight: 20,
+    },
 
     inputToolbar: {
       backgroundColor: COLORS.inputBar,
       borderTopWidth: 1,
       borderTopColor: COLORS.border,
       paddingHorizontal: 10,
-      paddingVertical: 8,
+      paddingTop: 8,
+      paddingBottom: Platform.OS === 'ios' ? 8 : 10,
     },
+
     inputPrimary: {
       alignItems: 'flex-end',
     },
@@ -336,6 +414,7 @@ const createStyles = (COLORS) =>
       paddingTop: Platform.OS === 'ios' ? 10 : 8,
       paddingBottom: Platform.OS === 'ios' ? 10 : 8,
       minHeight: 44,
+      maxHeight: 120,
       fontSize: 14.5,
       color: COLORS.text,
     },
@@ -346,6 +425,7 @@ const createStyles = (COLORS) =>
       paddingBottom: 2,
       paddingLeft: 8,
     },
+
     sendBtn: {
       width: 44,
       height: 44,
